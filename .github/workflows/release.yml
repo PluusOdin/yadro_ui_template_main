@@ -1,0 +1,26 @@
+# Выпуск пакета: тег v<версия> → сборка интерфейса, пакет .yadro и релиз с файлом пакета и его sha256.
+# Версия тега должна совпадать с version в manifest.json. Сквозные тесты здесь не идут: им нужно ядро (README).
+name: Выпуск пакета
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Тег совпадает с версией манифеста
+        run: test "v$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm run pack
+      - name: Релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.yadro dist/*.yadro.sha256 \
+            --title "$GITHUB_REF_NAME" --notes "Пакет для «Ядра». sha256: $(cut -d' ' -f1 dist/*.sha256)"

@@ -1,0 +1,54 @@
+// Стенд сквозных тестов шаблона (решение 7А, 02.12): ядро из соседней папки (YADRO_BASE, по умолчанию ../yadro_base)
+// с его тестовым стендом (e2e/stand.ts ядра: база, сотрудники, сделки, роли, робот-кнопка, приложение с экраном tui),
+// поверх — тестовый экран ядра tkit и пакет этого шаблона из ui/: установка администратором и «Сделать интерфейсом»
+// с паролем.
+//
+// Нужно: PostgreSQL как для тестов ядра (docs/dev-setup.md ядра), npm ci в ядре, собранный интерфейс ядра
+// (npm run ui:build в ядре) и собранный шаблон (npm run build здесь).
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+// @ts-expect-error сборщик SDK — JS без типов
+import { packDir } from '@yadro/sdk/pack';
+
+const ROOT = join(import.meta.dirname, '..');
+export const CORE = resolve(process.env.YADRO_BASE ?? join(ROOT, '..', 'yadro_base'));
+
+/** Стенд ядра (yadro_base/e2e/stand.ts) — тип не тянем: ядро меняется, шаблону нужны несколько полей. */
+export interface CoreStand {
+  db: {
+    login(login: string): Promise<string>;
+    call(method: string, path: string, o?: { cookie?: string; body?: unknown }): Promise<{ status: number; json: any; text: string }>;
+    install(bytes: Uint8Array, choices?: Record<string, unknown>): Promise<any>;
+    create(object: string, values: Record<string, unknown>): Promise<string>;
+    e: Record<string, string>;
+    p: Record<string, string>;
+  };
+  origin: string;
+  password: string;
+  deals: { supply: string; rollout: string; hidden: string };
+  company: string;
+  settle(): Promise<unknown>;
+  close(): Promise<void>;
+}
+
+export async function startTemplateStand(): Promise<CoreStand & { admin: string; pack: { app: string; version: string; sha256: string } }> {
+  if (!existsSync(join(CORE, 'e2e', 'stand.ts'))) throw new Error(`Нет ядра в ${CORE}: задайте YADRO_BASE`);
+  if (!existsSync(join(ROOT, 'ui', 'index.html'))) throw new Error('Шаблон не собран: npm run build');
+  const { startStand } = await import(pathToFileURL(join(CORE, 'e2e', 'stand.ts')).href) as { startStand(): Promise<CoreStand> };
+  const stand = await startStand();
+  try {
+    const admin = await stand.db.login('admin');
+    // Второе приложение с экраном: режим fill, внутренний путь, переход на другое приложение (Ин-68, Ин-69).
+    const { pack } = await import(pathToFileURL(join(CORE, 'tests', 'apps-fixtures.ts')).href) as { pack(name: string): Promise<Uint8Array> };
+    await stand.db.install(await pack('../../e2e/apps/tkit'), { needs: { tkit__deals: 'deal' } });
+    const p = await packDir(ROOT);
+    await stand.db.install(p.bytes);
+    const r = await stand.db.call('POST', `/apps/${p.app}/shell/activate`, { cookie: admin, body: { password: stand.password } });
+    if (r.status >= 300) throw new Error(`Сделать интерфейсом: ${r.status} ${r.text}`);
+    return { ...stand, admin, pack: { app: p.app, version: p.version, sha256: p.sha256 } };
+  } catch (e) {
+    await stand.close();
+    throw e;
+  }
+}

@@ -1,0 +1,27 @@
+// Иконки пунктов меню экранов (Пр-61): имя Lucide или файл .svg/.png в ui/ приложения. Все 1500 иконок Lucide в
+// сборку не берём — набор частых; незнакомое имя — общая иконка экрана.
+import {
+  BadgeDollarSign, BarChart3, Bell, Bot, Boxes, Briefcase, Building2, Calculator, Calendar, CalendarDays, ChartPie, CircleDollarSign,
+  ClipboardList, Clock, CreditCard, Database, File, FileText, Folder, Gauge, Globe, Handshake, Heart, House, Inbox, Kanban, LayoutDashboard,
+  LayoutGrid, LayoutList, List, ListChecks, Mail, Map, MapPin, MessageSquare, Package, Phone, PieChart, Receipt, Settings, ShoppingCart,
+  SlidersHorizontal, Star, Store, Table2, Tag, Target, Truck, User, UserRound, Users, Wallet, Warehouse, Wrench, type LucideIcon,
+} from 'lucide-react';
+
+const ICONS: Record<string, LucideIcon> = {
+  'badge-dollar-sign': BadgeDollarSign, 'bar-chart': BarChart3, 'bar-chart-3': BarChart3, 'chart-bar': BarChart3, bell: Bell, bot: Bot, boxes: Boxes,
+  briefcase: Briefcase, 'building-2': Building2, building: Building2, calculator: Calculator, calendar: Calendar, 'calendar-days': CalendarDays,
+  'chart-pie': ChartPie, 'circle-dollar-sign': CircleDollarSign, 'clipboard-list': ClipboardList, clock: Clock, 'credit-card': CreditCard,
+  database: Database, file: File, 'file-text': FileText, folder: Folder, gauge: Gauge, globe: Globe, handshake: Handshake, heart: Heart,
+  house: House, home: House, inbox: Inbox, kanban: Kanban, 'layout-dashboard': LayoutDashboard, 'layout-grid': LayoutGrid, 'layout-list': LayoutList,
+  list: List, 'list-checks': ListChecks, mail: Mail, map: Map, 'map-pin': MapPin, 'message-square': MessageSquare, package: Package, phone: Phone,
+  'pie-chart': PieChart, receipt: Receipt, settings: Settings, 'shopping-cart': ShoppingCart, 'sliders-horizontal': SlidersHorizontal, star: Star,
+  store: Store, table: Table2, 'table-2': Table2, tag: Tag, target: Target, truck: Truck, user: User, 'user-round': UserRound, users: Users,
+  wallet: Wallet, warehouse: Warehouse, wrench: Wrench,
+};
+
+/** Иконка пункта меню экрана приложения. */
+export function ScreenIcon({ app, icon }: { app: string; icon?: string | undefined }) {
+  if (icon && /\.(svg|png)$/i.test(icon)) return <img className="ico" src={`/apps/${app}/ui/${icon.replace(/^\//, '').split('/').map(encodeURIComponent).join('/')}`} alt="" />;
+  const I = (icon && ICONS[icon]) || LayoutGrid;
+  return <I />;
+}
