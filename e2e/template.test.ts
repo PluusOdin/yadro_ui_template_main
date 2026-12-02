@@ -6,6 +6,7 @@
 // Без sudo системные библиотеки браузера — как в docs/dev-setup.md ядра (LD_LIBRARY_PATH).
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { chromium, type Browser, type BrowserContext, type FrameLocator, type Page } from 'playwright';
@@ -64,6 +65,15 @@ async function putFromFrame(): Promise<boolean> {
   return (r.headers.get('access-control-allow-methods') ?? '').split(/,\s*/).includes('PUT');
 }
 
+/**
+ * Пускает ли ядро загрузки из рамки шаблона: allow-downloads в CSP файлов шаблона (и в атрибуте рамки — ядро 0.16.1).
+ * Без него браузер не скачивает файл из песочницы.
+ */
+async function downloadsInFrame(): Promise<boolean> {
+  const r = await fetch(`${stand.origin}/apps/main/ui/`);
+  return /^sandbox [^;]*\ballow-downloads\b/.test(r.headers.get('content-security-policy') ?? '');
+}
+
 /** Вид «Все записи»: свой сохранённый вид другого теста (первый в списке) не должен мешать. */
 async function allRecords(shell: FrameLocator): Promise<void> {
   await shell.getByRole('combobox', { name: 'Вид' }).selectOption({ label: 'Все записи' });
@@ -97,7 +107,7 @@ for (const w of WIDTHS) {
       }
     });
 
-    test('список и карточка: правка, история с откатом, журнал «через интерфейс main»', async () => {
+    test('список и карточка: правка, история с откатом, журнал «через интерфейс main», файл', async (t) => {
       const { ctx, page } = await context(w.width, w.height);
       const shell = await enter(page, 'ivanov');
       await menu(shell, w.phone, 'Сделки');
@@ -124,6 +134,16 @@ for (const w of WIDTHS) {
       await shell.getByText('Откачено').waitFor();
       await shell.getByRole('tab', { name: 'Поля' }).click();
       await shell.getByRole('dialog', { name: 'Поставка станков' }).waitFor();
+      // Файл: прикрепить и скачать из рамки — только если ядро пускает загрузки (см. downloadsInFrame).
+      const fname = `договор-${w.width}.txt`;
+      await card.locator('input[type=file]').first().setInputFiles({ name: fname, mimeType: 'text/plain', buffer: Buffer.from('текст договора') });
+      const fileBtn = card.getByRole('button', { name: fname });
+      await fileBtn.waitFor();
+      if (await downloadsInFrame()) {
+        const [d] = await Promise.all([page.waitForEvent('download'), fileBtn.click()]);
+        assert.equal(d.suggestedFilename(), fname);
+        assert.equal(await readFile(await d.path(), 'utf8'), 'текст договора');
+      } else t.diagnostic('ядро не пускает загрузки из рамки шаблона: файл не скачать');
       // Esc закрывает карточку; «Назад» браузера возвращает её (адрес — в строке страницы ядра).
       await page.keyboard.press('Escape');
       await shell.getByRole('dialog').waitFor({ state: 'detached' });
