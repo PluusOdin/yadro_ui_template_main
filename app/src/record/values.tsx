@@ -93,9 +93,9 @@ export function Editor(p: EditorProps): ReactNode {
     case 'bool':
       return <label className="switch"><input id={id} type="checkbox" checked={v === true} disabled={disabled} onChange={(e) => set(e.target.checked)} />{v === true ? 'Да' : 'Нет'}</label>;
     case 'date':
-      return <input id={id} type="date" value={(v as string) ?? ''} disabled={disabled} onChange={(e) => set(e.target.value || null)} />;
+      return <input id={id} className="y-input" type="date" value={(v as string) ?? ''} disabled={disabled} onChange={(e) => set(e.target.value || null)} />;
     case 'datetime':
-      return <input id={id} type="datetime-local" value={v ? toLocalInput(String(v)) : ''} disabled={disabled} onChange={(e) => set(e.target.value ? fromLocalInput(e.target.value) : null)} />;
+      return <input id={id} className="y-input" type="datetime-local" value={v ? toLocalInput(String(v)) : ''} disabled={disabled} onChange={(e) => set(e.target.value ? fromLocalInput(e.target.value) : null)} />;
     case 'enum': case 'status': {
       const values = (f.values ?? []).filter((x) => !x.disabled || (Array.isArray(v) ? v.includes(x.id) : v === x.id)).sort((a, b) => a.position - b.position);
       if (f.multiple) {
@@ -108,7 +108,7 @@ export function Editor(p: EditorProps): ReactNode {
         );
       }
       return (
-        <select id={id} value={(v as string) ?? ''} disabled={disabled} onChange={(e) => set(e.target.value || null)}>
+        <select className="y-select" id={id} value={(v as string) ?? ''} disabled={disabled} onChange={(e) => set(e.target.value || null)}>
           <option value="">—</option>
           {values.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
         </select>

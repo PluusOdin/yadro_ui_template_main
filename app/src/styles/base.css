@@ -1,10 +1,10 @@
 /* Стиль «Окна Rabot» (макет владельца 20.11.2026, crm_core; 06-ui.md, Ин-02) — как интерфейс ядра /config_core.
-   Значения — переменные кита 1 (/core/kit/1/tokens.css, Ин-71, Ин-72): шаблон рисует себя ими. Тёмная тема —
+   Значения — переменные кита шаблона (./kit/tokens.css, кит 2): шаблон рисует себя ими. Тёмная тема —
    data-theme="dark" на <html>, её ставит библиотека моста по сообщению страницы ядра (Ин-74). */
 :root {
   --bg: var(--y-bg, #ffffff); --side: var(--y-bg, #ffffff); --card: var(--y-surface, #ffffff); --fg: var(--y-fg, #121620);
   --muted: var(--y-muted, #6b7180); --line: var(--y-line, #e3e6eb); --hover: var(--y-hover, #eff1f4);
-  --hover-soft: color-mix(in srgb, var(--hover) 60%, transparent); --seg: #f3f4f6;
+  --hover-soft: color-mix(in srgb, var(--hover) 60%, transparent); --seg: var(--y-color-bg-sunken, #f3f4f6);
   --accent: var(--y-accent, #2563eb); --accent-fg: var(--y-accent-fg, #ffffff); --accent-soft: var(--y-accent-soft, #eaf1fe);
   --danger: var(--y-danger, #c8372d); --danger-soft: var(--y-danger-soft, #fbe9e7); --ok: var(--y-ok, #16895c); --ok-soft: var(--y-ok-soft, #e3f4ec);
   --warn: var(--y-warn, #c76a12); --warn-soft: var(--y-warn-soft, #fbeedd);
@@ -12,7 +12,6 @@
   --f-body: var(--y-font, "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif);
   --f-mono: var(--y-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 }
-:root[data-theme="dark"] { --seg: #1f1f1f; }
 
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }

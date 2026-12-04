@@ -73,10 +73,10 @@ export function FilterPanel({ o, view, temp, setTemp, patchView }: { o: ObjectM;
         {!view.where.length && !temp.length && <span className="muted small">Условий нет</span>}
       </div>
       <div className="row-flex">
-        <select aria-label="Поле" style={{ width: 'auto' }} value={fieldId} onChange={(e) => pick(e.target.value)}>
+        <select className="y-select" aria-label="Поле" style={{ width: 'auto' }} value={fieldId} onChange={(e) => pick(e.target.value)}>
           {fields.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
         </select>
-        <select aria-label="Условие" style={{ width: 'auto' }} value={op} onChange={(e) => setOp(e.target.value)}>
+        <select className="y-select" aria-label="Условие" style={{ width: 'auto' }} value={op} onChange={(e) => setOp(e.target.value)}>
           {(f ? opsFor(f) : []).map((k) => <option key={k} value={k}>{OP_TITLE[k]}</option>)}
         </select>
         {!noValue && single && (

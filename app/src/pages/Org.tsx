@@ -71,11 +71,11 @@ export function Employees() {
       <div className="org">
         <div className="filters">
           <input type="search" placeholder="Поиск: имя, должность, подразделение, e-mail" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск сотрудников" />
-          <select value={dep} onChange={(e) => setDep(e.target.value)} aria-label="Подразделение">
+          <select className="y-select" value={dep} onChange={(e) => setDep(e.target.value)} aria-label="Подразделение">
             <option value="">Все подразделения</option>
             {deps.map((d) => <option key={d.id} value={d.id}>{str(d.values.title)}</option>)}
           </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value as 'on' | 'off' | 'all')} aria-label="Статус">
+          <select className="y-select" value={status} onChange={(e) => setStatus(e.target.value as 'on' | 'off' | 'all')} aria-label="Статус">
             <option value="on">Работают</option>
             <option value="off">Уволены</option>
             <option value="all">Все</option>

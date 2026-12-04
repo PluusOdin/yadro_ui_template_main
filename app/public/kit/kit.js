@@ -1,0 +1,446 @@
+// Кит Ядра, версия 2 — поведение элементов (проба 05.12.2026). Без зависимостей, ~ES2020.
+// Подключение: тег script с src="kit.js" и defer. Само находит элементы и следит за новыми (MutationObserver).
+// Что делает:
+//   select.y-select            → свой список вместо системного окна (с поиском, если вариантов > 7; multiple — чипы)
+//   input.y-input[type=date|time|datetime-local] → свой календарь и выбор времени
+//   input.y-input[list]        → поиск с подсказками из <datalist>
+//   [data-y-tip="текст"]       → подсказка при наведении и фокусе
+//   [data-y-menu="#id"]        → меню действий из <template id> со строками y-option
+//   .y-search input            → крестик «очистить»
+//   [role=tablist]             → стрелки клавиатуры
+//   .y-board                   → перетаскивание карточек (и клавишами: Alt+← / Alt+→)
+//   .y-range                   → заливка дорожки
+//   Y.toast(текст, {tone, action}) · Y.chart(элемент, настройки) · Y.open(dialog) · Y.close(dialog)
+//   иконки: подгружает icons.svg рядом с собой, если набора на странице нет
+(() => {
+  const Y = (window.Y = window.Y || {});
+  // адрес папки кита — для иконок (icons.svg рядом с kit.js)
+  const BASE = (document.currentScript && document.currentScript.src) ? document.currentScript.src.replace(/[^/]*$/, '') : '';
+  const $ = (s, r = document) => r.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fire = (t, type) => t.dispatchEvent(new Event(type, { bubbles: true }));
+  // Значение — через родной сеттер: React и подобные следят за .value и иначе не увидят изменения.
+  const setVal = (t, v) => { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t), 'value'); d && d.set ? d.set.call(t, v) : (t.value = v); };
+  const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+  const MONTHS_G = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const isoD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseD = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const ruD = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+
+  // ── всплывающее: одно открытое за раз ────────────────────────────────────
+  let open = null; // { pop, anchor, close }
+  function place(pop, anchor, { width } = {}) {
+    const r = anchor.getBoundingClientRect();
+    if (width === 'anchor') pop.style.minWidth = `${r.width}px`;
+    pop.style.left = '0px'; pop.style.top = '0px';
+    const pr = pop.getBoundingClientRect();
+    const vw = innerWidth; const vh = innerHeight;
+    let top = r.bottom + 4; if (top + pr.height > vh - 8 && r.top - pr.height - 4 > 8) top = r.top - pr.height - 4;
+    let left = r.left; if (left + pr.width > vw - 8) left = Math.max(8, vw - 8 - pr.width);
+    pop.style.top = `${Math.round(top)}px`; pop.style.left = `${Math.round(left)}px`;
+  }
+  function showPop(pop, anchor, onClose, opts) {
+    closePop();
+    (anchor.closest('dialog[open]') || document.body).appendChild(pop);
+    place(pop, anchor, opts);
+    anchor.setAttribute('aria-expanded', 'true');
+    open = { pop, anchor, close: () => { pop.remove(); anchor.setAttribute('aria-expanded', 'false'); onClose && onClose(); } };
+  }
+  function closePop() { if (open) { const o = open; open = null; o.close(); } }
+  Y.closePopups = closePop;
+  document.addEventListener('pointerdown', (e) => { if (open && !open.pop.contains(e.target) && !open.anchor.contains(e.target)) closePop(); }, true);
+  addEventListener('resize', closePop);
+  document.addEventListener('scroll', (e) => { if (open && !open.pop.contains(e.target)) place(open.pop, open.anchor); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { const a = open.anchor; closePop(); a.focus(); e.stopPropagation(); } }, true);
+
+  // ── список вариантов с клавиатурой ───────────────────────────────────────
+  function listbox({ items, selected, multiple, search, onPick, role = 'listbox' }) {
+    const box = el('div', 'y-listbox'); box.setAttribute('role', role);
+    let q = '';
+    let act = -1;
+    let input = null;
+    if (search) { input = el('input', 'y-input y-input--sm y-listbox__search'); input.placeholder = 'Поиск'; box.appendChild(input); }
+    const list = el('div'); box.appendChild(list);
+    const visible = () => items.filter((it) => it.sep || it.group || !q || it.label.toLowerCase().includes(q));
+    function render() {
+      list.innerHTML = '';
+      const vis = visible();
+      if (!vis.some((i) => !i.sep && !i.group)) { list.appendChild(el('div', 'y-listbox__empty', 'Ничего не найдено')); return; }
+      vis.forEach((it) => {
+        if (it.sep) { list.appendChild(el('div', 'y-listbox__sep')); return; }
+        if (it.group) { list.appendChild(el('div', 'y-listbox__group', esc(it.group))); return; }
+        const o = el('div', `y-option${it.danger ? ' y-option--danger' : ''}`, `${it.icon || ''}<span class="y-ellipsis">${esc(it.label)}</span>${it.hint ? `<span class="y-option__hint">${esc(it.hint)}</span>` : ''}`);
+        o.setAttribute('role', role === 'menu' ? 'menuitem' : 'option');
+        if (role !== 'menu') o.setAttribute('aria-selected', String(selected.includes(it.value)));
+        if (it.disabled) o.setAttribute('aria-disabled', 'true');
+        o.dataset.value = it.value;
+        o.addEventListener('click', () => { if (!it.disabled) onPick(it, o); });
+        list.appendChild(o);
+      });
+      setAct(Math.max(0, act));
+    }
+    const opts = () => [...list.querySelectorAll('.y-option:not([aria-disabled])')];
+    function setAct(i) {
+      const os = opts(); if (!os.length) return;
+      act = (i + os.length) % os.length;
+      os.forEach((o, k) => (k === act ? o.setAttribute('data-active', '') : o.removeAttribute('data-active')));
+      os[act].scrollIntoView({ block: 'nearest' });
+    }
+    function key(e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setAct(act + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(act - 1); }
+      else if (e.key === 'Enter') { e.preventDefault(); opts()[act]?.click(); }
+      else if (e.key === 'Home') { e.preventDefault(); setAct(0); }
+      else if (e.key === 'End') { e.preventDefault(); setAct(-1); }
+    }
+    box.addEventListener('keydown', key);
+    if (input) input.addEventListener('input', () => { q = input.value.trim().toLowerCase(); act = 0; render(); });
+    const si = items.findIndex((it) => selected.includes(it.value));
+    render();
+    if (si >= 0) { const os = opts(); const k = os.findIndex((o) => o.dataset.value === items[si].value); if (k >= 0) setAct(k); }
+    box.focusFirst = () => (input || box).focus();
+    box.tabIndex = -1;
+    box.rerender = render;
+    box.setSelected = (s) => { selected = s; render(); };
+    return box;
+  }
+
+  // ── select.y-select → свой список ────────────────────────────────────────
+  function upgradeSelect(sel) {
+    if (sel.dataset.yUp) return; sel.dataset.yUp = '1';
+    const multiple = sel.multiple;
+    const btn = el('button', `${sel.className} ${multiple ? 'y-select--multi' : ''}`.trim());
+    btn.type = 'button';
+    btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    if (sel.id) { btn.id = `${sel.id}__btn`; document.querySelectorAll(`label[for="${sel.id}"]`).forEach((l) => (l.htmlFor = btn.id)); }
+    for (const a of ['aria-label', 'aria-invalid', 'title']) if (sel.hasAttribute(a)) btn.setAttribute(a, sel.getAttribute(a));
+    if (sel.style.cssText) btn.style.cssText = sel.style.cssText;
+    sel.hidden = true; sel.tabIndex = -1; sel.after(btn); sel._yBtn = btn;
+    const items = () => {
+      const out = [];
+      for (const n of sel.children) {
+        if (n.tagName === 'OPTGROUP') { out.push({ group: n.label }); for (const o of n.children) out.push(it(o)); }
+        else if (n.tagName === 'HR') out.push({ sep: true });
+        else if (n.tagName === 'OPTION' && !(n.value === '' && n.hidden)) out.push(it(n));
+      }
+      return out;
+    };
+    const it = (o) => ({ value: o.value, label: o.textContent, disabled: o.disabled, hint: o.dataset.hint });
+    const chosen = () => [...sel.selectedOptions].map((o) => o.value);
+    function paint() {
+      btn.disabled = sel.disabled;
+      const sv = [...sel.selectedOptions].filter((o) => o.value !== '' || o.textContent.trim());
+      if (multiple) {
+        btn.innerHTML = sv.length ? sv.map((o, i) => `<span class="y-tag" data-c="${(i % 8) + 1}">${esc(o.textContent)}</span>`).join('') : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
+      } else {
+        const o = sv[0];
+        const ph = !o || (o.value === '' && sel.dataset.placeholder);
+        btn.innerHTML = `<span class="y-select__value"${ph ? ' data-placeholder' : ''}>${esc(ph ? sel.dataset.placeholder || o?.textContent || 'Выберите' : o.textContent)}</span>`;
+      }
+    }
+    paint();
+    sel._ySync = () => { const sig = chosen().join('\u0001') + (sel.disabled ? '!' : ''); if (sig !== sel._ySig) { sel._ySig = sig; paint(); } };
+    sel._ySync();
+    sel.addEventListener('change', paint);
+    new MutationObserver(paint).observe(sel, { childList: true, subtree: true, attributes: true });
+    function toggle() {
+      if (open && open.anchor === btn) { closePop(); return; }
+      const all = items();
+      const box = listbox({ items: all, selected: chosen(), multiple, search: all.filter((x) => !x.sep && !x.group).length > 7,
+        onPick: (item) => {
+          if (multiple) { const o = [...sel.options].find((x) => x.value === item.value); o.selected = !o.selected; fire(sel, 'input'); fire(sel, 'change'); box.setSelected(chosen()); place(box, btn, { width: 'anchor' }); }
+          else { setVal(sel, item.value); fire(sel, 'input'); fire(sel, 'change'); closePop(); btn.focus(); }
+        } });
+      showPop(box, btn, null, { width: 'anchor' });
+      box.focusFirst();
+    }
+    btn.addEventListener('click', toggle);
+    btn.addEventListener('keydown', (e) => { if (['ArrowDown', 'ArrowUp'].includes(e.key) && !(open && open.anchor === btn)) { e.preventDefault(); toggle(); } });
+  }
+
+  // ── дата и время ─────────────────────────────────────────────────────────
+  function calendar({ value, min, max, onPick, withTime, time }) {
+    const wrap = el('div', 'y-calendar');
+    let view = value ? new Date(value.getFullYear(), value.getMonth(), 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let t = time || '12:00';
+    let focusDay = value || new Date();
+    function render() {
+      const y = view.getFullYear(); const m = view.getMonth();
+      const first = (new Date(y, m, 1).getDay() + 6) % 7;
+      const start = new Date(y, m, 1 - first);
+      const today = isoD(new Date());
+      let h = `<div class="y-calendar__head"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="-1" aria-label="Предыдущий месяц">‹</button>
+        <div class="y-calendar__title">${MONTHS[m]} ${y}</div><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="1" aria-label="Следующий месяц">›</button></div>
+        <div class="y-calendar__grid" role="grid">${WD.map((w) => `<div class="y-calendar__wd">${w}</div>`).join('')}`;
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const s = isoD(d);
+        const dis = (min && s < min) || (max && s > max);
+        h += `<button type="button" class="y-calendar__day" data-d="${s}"${d.getMonth() !== m ? ' data-out' : ''}${d.getDay() % 6 === 0 ? ' data-weekend' : ''}${s === today ? ' data-today' : ''}${value && s === isoD(value) ? ' aria-selected="true"' : ''}${dis ? ' disabled' : ''} tabindex="${s === isoD(focusDay) ? 0 : -1}">${d.getDate()}</button>`;
+      }
+      h += `</div><div class="y-calendar__foot">${withTime ? `<input class="y-input y-input--sm" type="text" inputmode="numeric" value="${t}" aria-label="Время" style="width:80px">` : ''}<span class="y-spacer"></span><button type="button" class="y-btn y-btn--ghost y-btn--sm" data-today>Сегодня</button>${value ? '<button type="button" class="y-btn y-btn--ghost y-btn--sm" data-clear>Очистить</button>' : ''}</div>`;
+      wrap.innerHTML = h;
+      const ti = wrap.querySelector('input'); if (ti) ti.addEventListener('change', () => { if (/^\d{1,2}:\d\d$/.test(ti.value)) t = ti.value.padStart(5, '0'); });
+    }
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.nav) { view = new Date(view.getFullYear(), view.getMonth() + Number(b.dataset.nav), 1); render(); return; }
+      if (b.hasAttribute('data-today')) { onPick(new Date(), t); return; }
+      if (b.hasAttribute('data-clear')) { onPick(null); return; }
+      if (b.dataset.d) onPick(parseD(b.dataset.d), t);
+    });
+    wrap.addEventListener('keydown', (e) => {
+      const b = e.target.closest('.y-calendar__day'); if (!b) return;
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const d = parseD(b.dataset.d); focusDay = new Date(d.getFullYear(), d.getMonth(), d.getDate() + step);
+      if (focusDay.getMonth() !== view.getMonth()) view = new Date(focusDay.getFullYear(), focusDay.getMonth(), 1);
+      render(); wrap.querySelector(`[data-d="${isoD(focusDay)}"]`)?.focus();
+    });
+    render();
+    wrap.focusFirst = () => (wrap.querySelector('[tabindex="0"]') || wrap).focus();
+    return wrap;
+  }
+  function timelist({ value, step, onPick }) {
+    const box = el('div', 'y-timelist');
+    const st = Math.max(5, Math.round((Number(step) || 1800) / 60));
+    for (let m = 0; m < 24 * 60; m += st) {
+      const v = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+      const b = el('button', '', v); b.type = 'button';
+      if (v === value) b.setAttribute('aria-selected', 'true');
+      b.addEventListener('click', () => onPick(v));
+      box.appendChild(b);
+    }
+    box.focusFirst = () => { const s = box.querySelector('[aria-selected]') || box.querySelector(`button:nth-child(${Math.round(9 * 60 / st) + 1})`); s?.scrollIntoView({ block: 'center' }); (s || box.firstChild).focus(); };
+    return box;
+  }
+  function upgradeDate(inp) {
+    if (inp.dataset.yUp) return; inp.dataset.yUp = '1';
+    const kind = inp.type; // date | time | datetime-local
+    const btn = el('button', `y-input y-date${kind === 'time' ? ' y-date--time' : ''}${inp.classList.contains('y-input--sm') ? ' y-input--sm' : ''}`);
+    btn.type = 'button'; btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
+    for (const a of ['aria-label', 'aria-invalid', 'title']) if (inp.hasAttribute(a)) btn.setAttribute(a, inp.getAttribute(a));
+    if (inp.id) { btn.id = `${inp.id}__btn`; document.querySelectorAll(`label[for="${inp.id}"]`).forEach((l) => (l.htmlFor = btn.id)); }
+    inp.hidden = true; inp.tabIndex = -1; inp.after(btn); inp._yBtn = btn;
+    const text = () => {
+      const v = inp.value;
+      if (!v) return `<span class="y-select__value" data-placeholder>${esc(inp.placeholder || (kind === 'time' ? 'чч:мм' : 'дд.мм.гггг'))}</span>`;
+      if (kind === 'time') return `<span class="y-select__value">${v.slice(0, 5)}</span>`;
+      const d = parseD(v);
+      return `<span class="y-select__value">${d ? ruD(d) : esc(v)}${kind === 'datetime-local' ? ` ${v.slice(11, 16)}` : ''}</span>`;
+    };
+    const paint = () => { btn.innerHTML = text(); btn.disabled = inp.disabled; };
+    paint();
+    inp._ySync = () => { const sig = inp.value + (inp.disabled ? '!' : ''); if (sig !== inp._ySig) { inp._ySig = sig; paint(); } };
+    inp._ySync(); inp.addEventListener('change', paint); inp.addEventListener('input', paint);
+    btn.addEventListener('click', () => {
+      if (open && open.anchor === btn) { closePop(); return; }
+      const pop = el('div', 'y-listbox'); pop.style.padding = '0'; pop.style.maxHeight = 'none';
+      const set = (v) => { setVal(inp, v); fire(inp, 'input'); fire(inp, 'change'); closePop(); btn.focus(); };
+      const inner = kind === 'time'
+        ? timelist({ value: inp.value.slice(0, 5), step: inp.step, onPick: set })
+        : calendar({ value: parseD(inp.value), min: inp.min?.slice(0, 10), max: inp.max?.slice(0, 10), withTime: kind === 'datetime-local', time: inp.value.slice(11, 16) || '12:00',
+          onPick: (d, t) => set(d ? (kind === 'datetime-local' ? `${isoD(d)}T${t}` : isoD(d)) : '') });
+      pop.appendChild(inner);
+      showPop(pop, btn);
+      inner.focusFirst();
+    });
+  }
+
+  // ── поиск с подсказками: input.y-input[list] ─────────────────────────────
+  function upgradeCombo(inp) {
+    if (inp.dataset.yUp) return; inp.dataset.yUp = '1';
+    const dl = document.getElementById(inp.getAttribute('list')); if (!dl) return;
+    inp.removeAttribute('list'); inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-expanded', 'false'); inp.autocomplete = 'off';
+    const all = () => [...dl.options].map((o) => ({ value: o.value, label: o.label || o.value, hint: o.dataset.hint }));
+    let box = null;
+    function show() {
+      const q = inp.value.trim().toLowerCase();
+      const items = all().filter((x) => !q || x.label.toLowerCase().includes(q)).slice(0, 50);
+      box = listbox({ items, selected: [inp.value], search: false, onPick: (it) => { setVal(inp, it.value); fire(inp, 'input'); fire(inp, 'change'); closePop(); } });
+      showPop(box, inp, () => (box = null), { width: 'anchor' });
+    }
+    inp.addEventListener('input', show);
+    inp.addEventListener('focus', show);
+    inp.addEventListener('keydown', (e) => { if (box && ['ArrowDown', 'ArrowUp', 'Enter', 'Home', 'End'].includes(e.key)) box.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true })), e.preventDefault(); });
+  }
+
+  // ── подсказка ────────────────────────────────────────────────────────────
+  let tip = null; let tipT = 0;
+  function showTip(t) {
+    hideTip();
+    tip = el('div', 'y-tooltip'); tip.setAttribute('role', 'tooltip'); tip.textContent = t.dataset.yTip; document.body.appendChild(tip);
+    const r = t.getBoundingClientRect(); const pr = tip.getBoundingClientRect();
+    let top = r.top - pr.height - 6; if (top < 4) top = r.bottom + 6;
+    tip.style.top = `${top}px`; tip.style.left = `${Math.max(4, Math.min(innerWidth - pr.width - 4, r.left + r.width / 2 - pr.width / 2))}px`;
+  }
+  function hideTip() { clearTimeout(tipT); tip?.remove(); tip = null; }
+  document.addEventListener('pointerover', (e) => { const t = e.target.closest?.('[data-y-tip]'); if (t) { clearTimeout(tipT); tipT = setTimeout(() => showTip(t), 350); } });
+  document.addEventListener('pointerout', (e) => { if (e.target.closest?.('[data-y-tip]')) hideTip(); });
+  document.addEventListener('focusin', (e) => { const t = e.target.closest?.('[data-y-tip]'); if (t && t.matches(':focus-visible')) showTip(t); });
+  document.addEventListener('focusout', hideTip);
+
+  // ── меню действий ───────────────────────────────────────────────────────
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-y-menu]'); if (!b) return;
+    if (open && open.anchor === b) { closePop(); return; }
+    const tpl = $(b.dataset.yMenu); if (!tpl) return;
+    const src = tpl.content ? tpl.content : tpl;
+    const items = [...src.children].map((n) => (n.matches('.y-listbox__sep, hr') ? { sep: true } : n.matches('.y-listbox__group') ? { group: n.textContent }
+      : { value: n.dataset.value || n.textContent.trim(), label: n.textContent.trim(), hint: n.dataset.hint, danger: n.classList.contains('y-option--danger'), icon: n.querySelector('svg')?.outerHTML || '', disabled: n.hasAttribute('aria-disabled') }));
+    const box = listbox({ items, selected: [], role: 'menu', onPick: (it) => { closePop(); b.focus(); b.dispatchEvent(new CustomEvent('y-menu', { bubbles: true, detail: it.value })); } });
+    b.setAttribute('aria-haspopup', 'menu');
+    showPop(box, b);
+    box.focusFirst();
+  });
+
+  // ── вкладки и сегменты с клавиатуры ───────────────────────────────────
+  document.addEventListener('keydown', (e) => {
+    const tl = e.target.closest?.('[role="tablist"]'); if (!tl || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    const tabs = [...tl.querySelectorAll('[role="tab"]:not([disabled])')]; const i = tabs.indexOf(e.target); if (i < 0) return;
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]; n.focus(); n.click();
+  });
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[role="tab"]'); if (!t || t.hasAttribute('data-y-manual')) return;
+    const tl = t.closest('[role="tablist"]'); if (!tl) return;
+    tl.querySelectorAll('[role="tab"]').forEach((x) => { x.setAttribute('aria-selected', String(x === t)); x.tabIndex = x === t ? 0 : -1; });
+    const panel = t.getAttribute('aria-controls');
+    if (panel) tl.querySelectorAll('[role="tab"]').forEach((x) => { const p = document.getElementById(x.getAttribute('aria-controls')); if (p) p.hidden = x !== t; });
+  });
+  document.addEventListener('click', (e) => {
+    const s = e.target.closest('.y-segmented__item'); if (!s || s.disabled) return;
+    const g = s.closest('.y-segmented'); if (!g || g.hasAttribute('data-y-manual')) return;
+    g.querySelectorAll('.y-segmented__item').forEach((x) => x.setAttribute('aria-pressed', String(x === s)));
+  });
+  document.addEventListener('click', (e) => { const c = e.target.closest('.y-chip'); if (c && c.hasAttribute('aria-pressed') && !c.hasAttribute('data-y-manual')) c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true')); });
+
+  // ── поиск: крестик ─────────────────────────────────────────────────────
+  function upgradeSearch(g) {
+    if (g.dataset.yUp) return; g.dataset.yUp = '1';
+    const inp = g.querySelector('input'); if (!inp) return;
+    const end = el('span', 'y-input-group__end'); const x = el('button', 'y-btn y-btn--ghost y-btn--icon y-btn--sm', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Очистить');
+    end.appendChild(x); g.appendChild(end);
+    const sync = () => (end.hidden = !inp.value); sync();
+    inp.addEventListener('input', sync);
+    x.addEventListener('click', () => { setVal(inp, ''); fire(inp, 'input'); fire(inp, 'change'); inp.focus(); });
+  }
+
+  // ── ползунок ─────────────────────────────────────────────────────────
+  const rangeFill = (r) => r.style.setProperty('--y-range-fill', `${((r.value - (r.min || 0)) / ((r.max || 100) - (r.min || 0))) * 100}%`);
+  document.addEventListener('input', (e) => { if (e.target.matches?.('.y-range')) rangeFill(e.target); });
+
+  // ── канбан ─────────────────────────────────────────────────────────────
+  let drag = null;
+  document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('.y-board__card'); if (!c) return; drag = c; c.setAttribute('aria-grabbed', 'true'); e.dataTransfer.effectAllowed = 'move'; });
+  document.addEventListener('dragend', () => { drag?.setAttribute('aria-grabbed', 'false'); drag = null; document.querySelectorAll('.y-board__list[data-over]').forEach((l) => l.removeAttribute('data-over')); });
+  document.addEventListener('dragover', (e) => { const l = e.target.closest?.('.y-board__list'); if (!l || !drag) return; e.preventDefault(); l.setAttribute('data-over', '');
+    const after = [...l.querySelectorAll('.y-board__card:not([aria-grabbed="true"])')].find((c) => e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+    after ? l.insertBefore(drag, after) : l.appendChild(drag); });
+  document.addEventListener('dragleave', (e) => { const l = e.target.closest?.('.y-board__list'); if (l && !l.contains(e.relatedTarget)) l.removeAttribute('data-over'); });
+  document.addEventListener('drop', (e) => { const l = e.target.closest?.('.y-board__list'); if (!l || !drag) return; e.preventDefault(); moved(drag, l); });
+  document.addEventListener('keydown', (e) => {
+    const c = e.target.closest?.('.y-board__card'); if (!c || !e.altKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    const cols = [...c.closest('.y-board').querySelectorAll('.y-board__list')]; const i = cols.indexOf(c.parentElement);
+    const n = cols[i + (e.key === 'ArrowRight' ? 1 : -1)]; if (!n) return; n.prepend(c); c.focus(); moved(c, n);
+  });
+  function moved(card, list) { card.dispatchEvent(new CustomEvent('y-move', { bubbles: true, detail: { card: card.dataset.id, column: list.dataset.column } })); }
+
+  // ── уведомления ────────────────────────────────────────────────────────
+  Y.toast = (text, { tone, action, onAction, timeout = 4000 } = {}) => {
+    let host = $('.y-toasts'); if (!host) { host = el('div', 'y-toasts'); host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }
+    const t = el('div', `y-toast${tone ? ` y-toast--${tone}` : ''}`, `<span>${esc(text)}</span>`);
+    if (action) { const b = el('button', 'y-toast__action', esc(action)); b.onclick = () => { onAction && onAction(); t.remove(); }; t.appendChild(b); }
+    host.appendChild(t); setTimeout(() => t.remove(), timeout);
+    return t;
+  };
+  Y.open = (d) => (typeof d === 'string' ? $(d) : d)?.showModal();
+  Y.close = (d) => (typeof d === 'string' ? $(d) : d)?.close();
+  document.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-y-open]'); if (o) { Y.open(o.dataset.yOpen); return; }
+    const c = e.target.closest('[data-y-close]'); if (c) { c.closest('dialog')?.close(); return; }
+    if (e.target.matches?.('dialog.y-dialog, dialog.y-drawer')) { const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close(); }
+  });
+
+  // ── графики (SVG) ──────────────────────────────────────────────────────
+  // Y.chart(el, {type:'bar'|'line'|'donut'|'spark', labels:[…], series:[{name, data:[…]}], stacked, format})
+  const C = (i) => `var(--y-color-data-${(i % 8) + 1})`;
+  const nice = (m) => { if (m <= 0) return 1; const p = 10 ** Math.floor(Math.log10(m)); const n = m / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; };
+  const fmt0 = (v) => (Math.abs(v) >= 1e6 ? `${+(v / 1e6).toFixed(1)} млн` : Math.abs(v) >= 1e3 ? `${+(v / 1e3).toFixed(0)} тыс` : String(v));
+  Y.chart = (host, o) => {
+    const W = Math.max(280, Math.round(host.clientWidth || 560)); const H = o.height || 220; const fmt = o.format || fmt0;
+    const S = o.series || []; const L = o.labels || [];
+    let svg = '';
+    if (o.type === 'donut') {
+      const vals = S[0].data; const sum = vals.reduce((a, b) => a + b, 0) || 1; const R = 80; const r = 52; const cx = 100; const cy = 100; let a0 = -Math.PI / 2;
+      vals.forEach((v, i) => { const a1 = a0 + (v / sum) * Math.PI * 2; const big = a1 - a0 > Math.PI ? 1 : 0;
+        const p = (a, rr) => `${cx + rr * Math.cos(a)} ${cy + rr * Math.sin(a)}`;
+        svg += `<path d="M${p(a0, R)} A${R} ${R} 0 ${big} 1 ${p(a1, R)} L${p(a1, r)} A${r} ${r} 0 ${big} 0 ${p(a0, r)}Z" fill="${C(i)}" stroke="var(--y-color-bg-surface)" stroke-width="2"><title>${esc(L[i])}: ${fmt(v)}</title></path>`; a0 = a1; });
+      svg += `<text x="${cx}" y="${cy - 2}" text-anchor="middle" class="y-chart__val" style="font-size:18px">${fmt(sum)}</text><text x="${cx}" y="${cy + 16}" text-anchor="middle">${esc(o.total || 'всего')}</text>`;
+      host.innerHTML = `<div class="y-row" style="align-items:center;gap:24px"><svg class="y-chart" viewBox="0 0 200 200" style="width:200px;height:200px" role="img" aria-label="${esc(o.title || '')}">${svg}</svg>${legend(L, (i) => fmt(vals[i]))}</div>`;
+      return;
+    }
+    if (o.type === 'spark') {
+      const d = S[0].data; const mx = Math.max(...d); const mn = Math.min(...d); const w = 120; const h = 32;
+      const pts = d.map((v, i) => `${(i / (d.length - 1)) * w},${h - 2 - ((v - mn) / (mx - mn || 1)) * (h - 4)}`).join(' ');
+      host.innerHTML = `<svg class="y-chart" viewBox="0 0 ${w} ${h}" style="width:${w}px;height:${h}px" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${o.color || C(0)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+      return;
+    }
+    const pl = 44; const pb = 24; const pt = 8; const iw = W - pl - 8; const ih = H - pb - pt;
+    const tot = L.map((_, i) => (o.stacked ? S.reduce((a, s) => a + (s.data[i] || 0), 0) : Math.max(...S.map((s) => s.data[i] || 0))));
+    const top = nice(Math.max(...tot)); const y = (v) => pt + ih - (v / top) * ih;
+    for (let k = 0; k <= 4; k++) { const v = (top / 4) * k; svg += `<line class="y-chart__grid" x1="${pl}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`; }
+    const bw = iw / L.length;
+    L.forEach((l, i) => { svg += `<text x="${pl + bw * i + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(l)}</text>`; });
+    if (o.type === 'line') {
+      S.forEach((s, si) => { const pts = s.data.map((v, i) => `${pl + bw * i + bw / 2},${y(v)}`); svg += `<polyline points="${pts.join(' ')}" fill="none" stroke="${C(si)}" stroke-width="2.2" stroke-linejoin="round"/>`;
+        s.data.forEach((v, i) => { svg += `<circle cx="${pl + bw * i + bw / 2}" cy="${y(v)}" r="3.5" fill="var(--y-color-bg-surface)" stroke="${C(si)}" stroke-width="2"><title>${esc(s.name)}, ${esc(L[i])}: ${fmt(v)}</title></circle>`; }); });
+    } else {
+      const n = o.stacked ? 1 : S.length; const gw = bw * 0.64; const w1 = gw / n;
+      L.forEach((_, i) => { let acc = 0; S.forEach((s, si) => { const v = s.data[i] || 0; const x = pl + bw * i + (bw - gw) / 2 + (o.stacked ? 0 : w1 * si);
+        const y1 = y(acc + v); const h = y(acc) - y1; svg += `<rect x="${x}" y="${y1}" width="${Math.max(1, w1 - 2)}" height="${Math.max(0, h)}" rx="3" fill="${C(si)}"><title>${esc(s.name)}, ${esc(L[i])}: ${fmt(v)}</title></rect>`; if (o.stacked) acc += v; }); });
+    }
+    host.innerHTML = `<svg class="y-chart" viewBox="0 0 ${W} ${H}" style="height:${H}px" role="img" aria-label="${esc(o.title || '')}">${svg}</svg>${S.length > 1 ? legend(S.map((s) => s.name)) : ''}`;
+  };
+  function legend(names, val) { return `<div class="y-legend">${names.map((n, i) => `<span class="y-legend__item"><i style="background:${C(i)}"></i>${esc(n)}${val ? ` · ${val(i)}` : ''}</span>`).join('')}</div>`; }
+
+  // ── запуск и наблюдение за новыми элементами ───────────────────────────
+  function scan(root) {
+    if (!root.querySelectorAll) return;
+    root.querySelectorAll('select.y-select').forEach(upgradeSelect);
+    root.querySelectorAll('input.y-input[type="date"], input.y-input[type="time"], input.y-input[type="datetime-local"]').forEach(upgradeDate);
+    root.querySelectorAll('input.y-input[list]').forEach(upgradeCombo);
+    root.querySelectorAll('.y-search').forEach(upgradeSearch);
+    root.querySelectorAll('.y-range').forEach(rangeFill);
+    root.querySelectorAll('.y-board__card:not([draggable])').forEach((c) => { c.draggable = true; c.tabIndex = 0; });
+  }
+  Y.scan = scan;
+  // Иконки: если на странице нет набора, кит подгружает icons.svg рядом с собой и вставляет его в документ —
+  // тогда <svg class="y-icon"><use href="#i-имя"/></svg> работает и в рамке экрана (внешний <use> там запрещён).
+  function icons() {
+    if (!BASE || document.getElementById('i-search')) return;
+    fetch(`${BASE}icons.svg`).then((r) => (r.ok ? r.text() : '')).then((t) => {
+      if (!t || document.getElementById('i-search')) return;
+      const box = document.createElement('div'); box.hidden = true; box.innerHTML = t; document.body.prepend(box);
+    }).catch(() => {});
+  }
+  Y.icons = icons;
+  // Исходный элемент удалили (перерисовка экрана) — убрать и его замену, иначе останется «сирота».
+  function drop(n) {
+    if (n.nodeType !== 1) return;
+    const all = n.matches?.('[data-y-up]') ? [n] : [];
+    all.push(...(n.querySelectorAll?.('[data-y-up]') || []));
+    all.forEach((x) => { if (x._yBtn && !x.isConnected) { if (open && open.anchor === x._yBtn) closePop(); x._yBtn.remove(); } });
+  }
+  // Значение поменяли кодом (например, React перерисовал форму) — событий нет; сверяемся дважды в секунду.
+  setInterval(() => document.querySelectorAll('[data-y-up]').forEach((x) => x._ySync && x._ySync()), 500);
+  const start = () => {
+    icons(); scan(document);
+    new MutationObserver((ms) => ms.forEach((m) => { m.removedNodes.forEach(drop); m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n.parentNode || n)); })).observe(document.body, { childList: true, subtree: true });
+  };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
+})();

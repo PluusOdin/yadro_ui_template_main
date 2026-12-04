@@ -39,7 +39,7 @@
 /* Оргструктура */
 .org { display: flex; flex-direction: column; gap: 16px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.filters select, .filters input { width: auto; flex: 1 1 160px; min-width: 0; height: 40px; }
+.filters select, .filters .y-select, .filters input { width: auto; flex: 1 1 160px; min-width: 0; height: 40px; }
 .org-tbl table { min-width: 640px; }
 .org-tbl td { height: 46px; }
 .org-tbl tr.click { cursor: pointer; }
