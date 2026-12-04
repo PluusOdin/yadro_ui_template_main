@@ -1,0 +1,159 @@
+/* Раздел «Чаты» — макет (22.11.2026). Стиль Окна Rabot: переменные ядра (style.css), пузырь своих сообщений — фирменный голубой Rabot */
+:root{--ch-out:#dbeafe;--ch-out-line:#bfdbfe;--ch-tg:#2aabee;--ch-wa:#25d366;--ch-max:#6b4cff;--ch-mark:#fde68a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ch-out:rgba(59,130,246,.15);--ch-out-line:rgba(96,165,250,.22);--ch-mark:rgba(250,204,21,.32)}}
+:root[data-theme="dark"]{--ch-out:rgba(59,130,246,.15);--ch-out-line:rgba(96,165,250,.22);--ch-mark:rgba(250,204,21,.32)}
+
+/* поиск + фильтр */
+.ch-search{display:flex;gap:var(--t-sp-8);position:relative;margin:0 0 8px}
+.ch-q{flex:1;position:relative;display:flex;align-items:center;min-width:0}
+.ch-q>.ic{position:absolute;left:11px;color:var(--muted);pointer-events:none;display:flex}
+.ch-q>.ic svg{width:16px;height:16px}
+.ch-q input{height:40px;padding:0 32px 0 34px;border-radius:var(--t-r-10);background:var(--seg);border-color:var(--line);font-size:var(--t-fs-13h)}
+.ch-q input::-webkit-search-cancel-button{display:none}
+.ch-x{position:absolute;right:6px;width:26px;height:26px;border:0;background:none;color:var(--muted);display:grid;place-items:center;border-radius:var(--t-r-6);padding:0}
+.ch-x:hover{color:var(--fg);background:var(--hover)} .ch-x svg{width:14px;height:14px}
+.ch-fbtn.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.ch-pop{background:var(--card);border:1px solid var(--line);border-radius:var(--t-r-12);box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:var(--t-sp-2);z-index:40}
+.ch-fpop{position:absolute;top:46px;right:0;width:230px}
+.ch-pop button{display:flex;align-items:center;gap:var(--t-sp-10);border:0;background:none;border-radius:var(--t-r-8);padding:8px 10px;text-align:left;font-size:var(--t-fs-13h);color:var(--fg);width:100%}
+.ch-pop button:hover{background:var(--hover-soft)}
+.ch-pop button>span:not(.ic){flex:1}
+.ch-pop button .ic{flex:none;display:inline-flex}
+.ch-pop button svg{width:16px;height:16px;stroke-width:1.75}
+.ch-pop button.on{font-weight:500}
+.ch-pop button.on .ic:last-child{color:var(--accent)}
+.ch-pop button.danger{color:var(--danger)}
+.ch-menu{position:fixed;min-width:210px}
+.ch-fchip{display:flex;align-items:center;justify-content:space-between;gap:var(--t-sp-6);margin:0 0 6px;padding:4px 6px 4px 10px;border-radius:var(--t-r-8);background:var(--accent-soft);color:var(--accent);font-size:var(--t-fs-12h);font-weight:500}
+.ch-fchip span{display:flex;align-items:center;gap:var(--t-sp-6)} .ch-fchip svg{width:14px;height:14px}
+.ch-fchip button{border:0;background:none;color:inherit;display:grid;place-items:center;padding:2px;border-radius:var(--t-r-6)}
+
+/* список чатов */
+.ch-list{display:flex;flex-direction:column;gap:var(--t-sp-2);margin:0 -4px}
+.ch-list .sgroup{padding:10px 10px 4px}
+.ch-row{display:flex;align-items:center;gap:var(--t-sp-12);width:100%;border:0;background:none;border-radius:var(--t-r-10);padding:8px 10px;text-align:left;color:var(--fg);min-height:60px}
+.ch-row:hover{background:var(--hover-soft)}
+.ch-row.on{background:var(--hover)}
+.ch-rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--t-sp-2)}
+.ch-r1,.ch-r2{display:flex;align-items:center;gap:var(--t-sp-8);min-width:0}
+.ch-n{flex:1;min-width:0;font-weight:600;font-size:var(--t-fs-14);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-t{flex:none;font-size:var(--t-fs-12);color:var(--muted);display:flex;align-items:center;gap:3px}
+.ch-p{flex:1;min-width:0;font-size:var(--t-fs-13);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-p b{font-weight:500;color:var(--fg)}
+.ch-p mark{background:var(--ch-mark);color:var(--fg);border-radius:3px;padding:0 1px}
+.ch-un{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:var(--t-r-pill);background:var(--accent);color:#fff;font-size:var(--t-fs-11h);font-weight:600;display:grid;place-items:center}
+.ch-hit{min-height:54px}
+
+/* аватары и значки каналов */
+.ch-avw{position:relative;flex:none;display:inline-flex}
+.ch-av{display:inline-grid;place-items:center;border-radius:var(--t-r-round);color:#fff;font-weight:600;letter-spacing:.01em;flex:none;line-height:1}
+.ch-av .ic{display:inline-flex;color:inherit}
+.ch-av svg{width:1.25em;height:1.25em;stroke-width:2}
+.ch-av.ai{background:linear-gradient(135deg,#6d8bff,#a46bff);color:#fff}
+.ch-badge{position:absolute;right:-2px;bottom:-2px;width:18px;height:18px;border-radius:var(--t-r-round);background:var(--side);display:grid;place-items:center}
+.ch-badge i,.ch-chi i{display:block;width:14px;height:14px;-webkit-mask:var(--mk) center/contain no-repeat;mask:var(--mk) center/contain no-repeat}
+.ch-badge.tg i,.ch-chi.tg i{background:var(--ch-tg);--mk:url("data:image/svg+xml,%3C%3Fxml%20version%3D%221.0%22%20encoding%3D%22utf-8%22%3F%3E%0A%0A%3C%21--%20Uploaded%20to%3A%20SVG%20Repo%2C%20www.svgrepo.com%2C%20Generator%3A%20SVG%20Repo%20Mixer%20Tools%20--%3E%0A%3Csvg%20fill%3D%22%23000000%22%20version%3D%221.1%22%20id%3D%22Layer_1%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20xmlns%3Axlink%3D%22http%3A%2F%2Fwww.w3.org%2F1999%2Fxlink%22%20%0A%09%20viewBox%3D%220%200%2024%2024%22%20xml%3Aspace%3D%22preserve%22%3E%0A%3Cstyle%20type%3D%22text%2Fcss%22%3E%0A%09.st0%7Bfill%3Anone%3B%7D%0A%3C%2Fstyle%3E%0A%3Cpath%20d%3D%22M12%2C2C6.5%2C2%2C2%2C6.5%2C2%2C12s4.5%2C10%2C10%2C10s10-4.5%2C10-10S17.5%2C2%2C12%2C2z%20M16.9%2C8.1l-1.7%2C8.2c-0.1%2C0.6-0.5%2C0.7-0.9%2C0.4l-2.6-2%0A%09c-0.6%2C0.6-1.2%2C1.1-1.3%2C1.3c-0.2%2C0.1-0.3%2C0.3-0.5%2C0.3c-0.3%2C0-0.3-0.2-0.4-0.4l-0.9-3L5.9%2C12c-0.6-0.2-0.6-0.6%2C0.1-0.9l10.2-3.9%0A%09C16.6%2C7.1%2C17.1%2C7.3%2C16.9%2C8.1z%20M14.5%2C9l-5.7%2C3.6l0.9%2C3l0.2-2l4.9-4.4C15.1%2C8.9%2C14.9%2C8.9%2C14.5%2C9z%22%2F%3E%0A%3Crect%20class%3D%22st0%22%20width%3D%2224%22%20height%3D%2224%22%2F%3E%0A%3C%2Fsvg%3E")}
+.ch-badge.wa i,.ch-chi.wa i{background:var(--ch-wa);--mk:url("data:image/svg+xml,%3C%3Fxml%20version%3D%221.0%22%20encoding%3D%22utf-8%22%3F%3E%3C%21--%20Uploaded%20to%3A%20SVG%20Repo%2C%20www.svgrepo.com%2C%20Generator%3A%20SVG%20Repo%20Mixer%20Tools%20--%3E%0A%3Csvg%20width%3D%22800px%22%20height%3D%22800px%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M17.6%206.31999C16.8669%205.58141%2015.9943%204.99596%2015.033%204.59767C14.0716%204.19938%2013.0406%203.99622%2012%203.99999C10.6089%204.00135%209.24248%204.36819%208.03771%205.06377C6.83294%205.75935%205.83208%206.75926%205.13534%207.96335C4.4386%209.16745%204.07046%2010.5335%204.06776%2011.9246C4.06507%2013.3158%204.42793%2014.6832%205.12%2015.89L4%2020L8.2%2018.9C9.35975%2019.5452%2010.6629%2019.8891%2011.99%2019.9C14.0997%2019.9001%2016.124%2019.0668%2017.6222%2017.5816C19.1205%2016.0965%2019.9715%2014.0796%2019.99%2011.97C19.983%2010.9173%2019.7682%209.87634%2019.3581%208.9068C18.948%207.93725%2018.3505%207.05819%2017.6%206.31999ZM12%2018.53C10.8177%2018.5308%209.65701%2018.213%208.64%2017.61L8.4%2017.46L5.91%2018.12L6.57%2015.69L6.41%2015.44C5.55925%2014.0667%205.24174%2012.429%205.51762%2010.8372C5.7935%209.24545%206.64361%207.81015%207.9069%206.80322C9.1702%205.79628%2010.7589%205.28765%2012.3721%205.37368C13.9853%205.4597%2015.511%206.13441%2016.66%207.26999C17.916%208.49818%2018.635%2010.1735%2018.66%2011.93C18.6442%2013.6859%2017.9355%2015.3645%2016.6882%2016.6006C15.441%2017.8366%2013.756%2018.5301%2012%2018.53ZM15.61%2013.59C15.41%2013.49%2014.44%2013.01%2014.26%2012.95C14.08%2012.89%2013.94%2012.85%2013.81%2013.05C13.6144%2013.3181%2013.404%2013.5751%2013.18%2013.82C13.07%2013.96%2012.95%2013.97%2012.75%2013.82C11.6097%2013.3694%2010.6597%2012.5394%2010.06%2011.47C9.85%2011.12%2010.26%2011.14%2010.64%2010.39C10.6681%2010.3359%2010.6827%2010.2759%2010.6827%2010.215C10.6827%2010.1541%2010.6681%2010.0941%2010.64%2010.04C10.64%209.93999%2010.19%208.95999%2010.03%208.56999C9.87%208.17999%209.71%208.23999%209.58%208.22999H9.19C9.08895%208.23154%208.9894%208.25465%208.898%208.29776C8.8066%208.34087%208.72546%208.403%208.66%208.47999C8.43562%208.69817%208.26061%208.96191%208.14676%209.25343C8.03291%209.54495%207.98287%209.85749%208%2010.17C8.0627%2010.9181%208.34443%2011.6311%208.81%2012.22C9.6622%2013.4958%2010.8301%2014.5293%2012.2%2015.22C12.9185%2015.6394%2013.7535%2015.8148%2014.58%2015.72C14.8552%2015.6654%2015.1159%2015.5535%2015.345%2015.3915C15.5742%2015.2296%2015.7667%2015.0212%2015.91%2014.78C16.0428%2014.4856%2016.0846%2014.1583%2016.03%2013.84C15.94%2013.74%2015.81%2013.69%2015.61%2013.59Z%22%20fill%3D%22%23000000%22%2F%3E%0A%3C%2Fsvg%3E")}
+.ch-badge.max i,.ch-chi.max i{background:var(--ch-max);--mk:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20720%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M350.4%2C9.6C141.8%2C20.5%2C4.1%2C184.1%2C12.8%2C390.4c3.8%2C90.3%2C40.1%2C168%2C48.7%2C253.7%2C2.2%2C22.2-4.2%2C49.6%2C21.4%2C59.3%2C31.5%2C11.9%2C79.8-8.1%2C106.2-26.4%2C9-6.1%2C17.6-13.2%2C24.2-22%2C27.3%2C18.1%2C53.2%2C35.6%2C85.7%2C43.4%2C143.1%2C34.3%2C299.9-44.2%2C369.6-170.3C799.6%2C291.2%2C622.5-4.6%2C350.4%2C9.6h0ZM269.4%2C504c-11.3%2C8.8-22.2%2C20.8-34.7%2C27.7-18.1%2C9.7-23.7-.4-30.5-16.4-21.4-50.9-24-137.6-11.5-190.9%2C16.8-72.5%2C72.9-136.3%2C150-143.1%2C78-6.9%2C150.4%2C32.7%2C183.1%2C104.2%2C72.4%2C159.1-112.9%2C316.2-256.4%2C218.6h0Z%22%2F%3E%3C%2Fsvg%3E")}
+.ch-chi{display:inline-flex}
+.ch-st{display:inline-flex;color:var(--muted)} .ch-st svg{width:15px;height:15px}
+.ch-st.read{color:var(--accent)}
+
+/* контентная часть: переписка на всю ширину */
+main.chatmode .wrap{max-width:none;padding:0;gap:0}
+main.chatmode #view{gap:0}
+.ch-pane{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0}
+.ch-top{flex:none;display:flex;align-items:center;gap:var(--t-sp-12);min-height:64px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--bg)}
+.ch-ti{flex:1;min-width:0}
+.ch-tn{font-size:var(--t-fs-16);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-ts{display:flex;align-items:center;gap:var(--t-sp-6);font-size:var(--t-fs-12h);color:var(--muted);min-width:0}
+.ch-ts span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-ts svg{width:14px;height:14px}
+.ch-mock{font-size:var(--t-fs-11h);padding:3px 9px;background:var(--seg);color:var(--muted);border:1px solid var(--line)}
+.ch-ib{width:36px;height:36px;flex:none;border:0;background:none;border-radius:var(--t-r-8);display:grid;place-items:center;color:var(--muted);padding:0}
+.ch-ib:hover{background:var(--hover);color:var(--fg)}
+.ch-ib svg{width:18px;height:18px;stroke-width:1.75}
+.ch-back{display:none}
+.ch-feed{flex:1;min-height:0;overflow-y:auto}
+.ch-in{max-width:780px;margin:0 auto;padding:16px 20px 24px;display:flex;flex-direction:column;gap:var(--t-sp-10)}
+.ch-day{display:flex;justify-content:center;padding:6px 0 0}
+.ch-day span{font-size:var(--t-fs-12);color:var(--muted)}
+.ch-m{display:flex;flex-direction:column;gap:var(--t-sp-4);border-radius:var(--t-r-12);transition:background .3s}
+.ch-m.in{align-items:flex-start}
+.ch-m.out{align-items:flex-end}
+.ch-m.flash{background:var(--accent-soft);box-shadow:0 0 0 8px var(--accent-soft)}
+.ch-head{display:flex;align-items:center;gap:var(--t-sp-8);font-size:var(--t-fs-12h);color:var(--muted);font-weight:500}
+.ch-head .ch-av svg{width:12px;height:12px}
+.ch-text{font-size:var(--t-fs-14h);line-height:1.6;white-space:normal;word-break:break-word}
+.ch-m.in .ch-text{max-width:680px}
+.ch-bub{max-width:min(85%,560px);border:1px solid var(--ch-out-line);background:var(--ch-out);border-radius:16px 16px 6px 16px;padding:8px 14px;box-shadow:0 1px 2px rgba(15,23,42,.05);display:flex;flex-direction:column;gap:var(--t-sp-8)}
+.ch-meta{display:flex;align-items:center;gap:var(--t-sp-6);font-size:var(--t-fs-11h);color:var(--muted);min-height:20px}
+.ch-more{border:0;background:none;color:var(--muted);width:24px;height:22px;border-radius:var(--t-r-6);display:grid;place-items:center;padding:0;opacity:0;transition:opacity .15s}
+.ch-more svg{width:16px;height:16px}
+.ch-m:hover .ch-more,.ch-more:focus-visible{opacity:1}
+.ch-more:hover{background:var(--hover);color:var(--fg)}
+@media (hover:none){.ch-more{opacity:.6}}
+.ch-quote{border-left:3px solid var(--accent);padding:2px 0 2px 10px;font-size:var(--t-fs-12h);display:flex;flex-direction:column;max-width:420px}
+.ch-quote b{color:var(--accent);font-weight:600} .ch-quote span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* вложения */
+.ch-photo{width:280px;max-width:100%;aspect-ratio:16/10;border-radius:var(--t-r-12);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--t-sp-6);color:#fff;font-size:var(--t-fs-12);text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.ch-photo svg{width:28px;height:28px;opacity:.9}
+.ch-photo.t1{background:linear-gradient(135deg,#c9a77c,#7d5a3c 60%,#3d2c22)}
+.ch-photo.t2{background:linear-gradient(135deg,#f2b36b,#b4553a 55%,#41273a)}
+.ch-photo.t3{background:linear-gradient(135deg,#d7dbe3,#9aa3b2 60%,#5d6677)}
+.ch-file{display:flex;align-items:center;gap:var(--t-sp-12);border:1px solid var(--line);background:var(--card);border-radius:var(--t-r-12);padding:10px 8px 10px 12px;width:320px;max-width:100%}
+.ch-fi{width:38px;height:38px;border-radius:var(--t-r-10);background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.ch-fi svg{width:19px;height:19px}
+.ch-fb{flex:1;min-width:0;display:flex;flex-direction:column}
+.ch-fn{font-size:var(--t-fs-13h);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-fs{font-size:var(--t-fs-12);color:var(--muted)}
+.ch-voice{display:flex;align-items:center;gap:var(--t-sp-10);border:1px solid var(--line);background:var(--card);border-radius:var(--t-r-pill);padding:6px 14px 6px 6px;width:290px;max-width:100%}
+.ch-play{width:34px;height:34px;border-radius:var(--t-r-round);border:0;background:var(--accent);color:#fff;display:grid;place-items:center;padding:0;flex:none}
+.ch-play svg{width:16px;height:16px;fill:currentColor}
+.ch-wave{flex:1;display:flex;align-items:center;gap:var(--t-sp-2);height:24px;overflow:hidden}
+.ch-wave i{display:block;width:3px;border-radius:var(--t-r-2);background:var(--muted);opacity:.55;flex:none}
+.ch-bub .ch-file,.ch-bub .ch-voice{background:var(--bg)}
+.ch-m.out>.ch-file,.ch-m.out>.ch-voice{border-color:var(--ch-out-line)}
+
+/* строка ввода — как в Окне Rabot / приложении Claude */
+.ch-cmpw{flex:none;max-width:780px;width:100%;margin:0 auto;padding:0 20px 12px}
+.ch-cmp{border:1px solid var(--line);background:var(--card);border-radius:var(--t-r-16);box-shadow:0 1px 3px rgba(15,23,42,.06)}
+.ch-cmp:focus-within{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.ch-row1{display:flex;align-items:flex-end;gap:var(--t-sp-2);padding:6px}
+.ch-row1 textarea{flex:1;border:0;background:none;resize:none;padding:8px 4px;font-size:var(--t-fs-14h);line-height:1.5;max-height:180px;min-height:36px;outline:none}
+.ch-row1 textarea:focus{outline:none}
+.ch-replybar{display:flex;align-items:center;gap:var(--t-sp-10);padding:8px 8px 0 14px;color:var(--accent)}
+.ch-replybar>.ic svg{width:16px;height:16px}
+.ch-replybar>div{flex:1;min-width:0;display:flex;flex-direction:column;border-left:2px solid var(--accent);padding-left:8px;font-size:var(--t-fs-12h)}
+.ch-replybar b{font-weight:600}
+.ch-replybar span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-hint{display:flex;justify-content:space-between;gap:var(--t-sp-12);padding:6px 6px 0;font-size:var(--t-fs-11h);color:var(--muted)}
+.ch-hint span:first-child{opacity:.75}
+
+/* пусто: чат не выбран */
+.ch-emptyst{margin:auto;max-width:420px;padding:24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--t-sp-10)}
+.ch-emptyst h2{font-size:17px;margin:4px 0 0}
+.ch-emptyst .sub{margin:0;color:var(--muted)}
+.ch-eic{width:56px;height:56px;border-radius:var(--t-r-round);background:var(--seg);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted)}
+.ch-eic svg{width:24px;height:24px}
+
+/* телефон: список и переписка — отдельные экраны, у переписки кнопка «назад» */
+@media (max-width:760px){
+  body.in-chats .app{grid-template-columns:minmax(0,1fr)}
+  body.in-chats aside{flex-direction:column;flex-wrap:nowrap;min-height:100vh;min-height:100dvh;padding-bottom:16px;min-width:0;width:100%}
+  body.in-chats aside>*{min-width:0;max-width:100%}
+  body.in-chats aside .sw{width:100%}
+  body.in-chats:not(.chat-open) main{display:none}
+  body.in-chats.chat-open aside{display:none}
+  .ch-back{display:grid}
+  .ch-top{padding:8px 10px;gap:var(--t-sp-8)}
+  .ch-top .ch-mock{display:none}
+  .ch-in{padding:12px 14px 20px}
+  .ch-cmpw{padding:0 10px 10px}
+  .ch-hint span:first-child{display:none}
+  .ch-bub{max-width:88%}
+}
+/* значки внутри цветных элементов берут цвет элемента */
+.ch-play .ic,.ch-fi .ic,.ch-st .ic,.ch-ib .ic,.ch-fbtn .ic,.ch-fchip .ic,.ch-pop .ic,.ch-replybar .ic,.ch-photo .ic,.ch-eic .ic{color:inherit}
+.ch-pop button .ic:first-child{color:var(--muted)}

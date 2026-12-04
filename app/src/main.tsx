@@ -6,6 +6,7 @@ import { call, errorText, type Me } from './api/client.ts';
 import { onShellLocation, shell, shellLocation } from './bridge.ts';
 import { AppProvider } from './state.tsx';
 import './styles/base.css';
+import './styles/proto.css';
 
 /** Адрес приходит вслед за сессией; на всякий случай не ждём дольше секунды. */
 const located = () => new Promise<void>((resolve) => {

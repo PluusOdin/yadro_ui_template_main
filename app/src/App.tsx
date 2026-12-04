@@ -1,9 +1,11 @@
-// Страницы шаблона по адресу (06-ui-shell.md, Ин-63): обязательные адреса /r/, /o/, /a/ и свои — «/» и /notifications.
+// Страницы шаблона по адресу (06-ui-shell.md, Ин-63): обязательные адреса /r/, /o/, /a/ и свои — «/» («Сотрудники»),
+// /org/employees, /org/structure, /chats/<чат> и /notifications.
 // Незнакомый адрес — «нет такой страницы» с путём на главную.
 import { Component, type ReactNode } from 'react';
 import { AppScreen } from './apps/AppScreen.tsx';
 import { ObjectPage } from './list/ObjectPage.tsx';
-import { Home } from './pages/Home.tsx';
+import { ChatPage } from './chats/Chats.tsx';
+import { Employees, Structure } from './pages/Org.tsx';
 import { Notifications } from './pages/Notifications.tsx';
 import { RecordPage } from './record/RecordPage.tsx';
 import { linkProps, useRoute } from './router.ts';
@@ -33,7 +35,10 @@ function Missing({ title, text }: { title: string; text?: string }) {
 
 function Pages() {
   const { path, hash } = useRoute();
-  if (path === '/') return <Home />;
+  // Главная — «Сотрудники», как в прототипе (первый раздел меню).
+  if (path === '/' || path === '/org/employees') return <Employees />;
+  if (path === '/org/structure') return <Structure />;
+  if (path === '/chats' || /^\/chats\/[a-z0-9_-]+$/i.test(path)) return <ChatPage />;
   if (path === '/notifications') return <Notifications />;
   let m: RegExpMatchArray | null;
   if ((m = /^\/o\/([^/]+)$/.exec(path))) {
