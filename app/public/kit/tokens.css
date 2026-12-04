@@ -74,6 +74,8 @@
   --y-color-data-1: var(--y-p-blue-600); --y-color-data-2: var(--y-p-green-600); --y-color-data-3: var(--y-p-amber-600); --y-color-data-4: var(--y-p-violet-600);
   --y-color-data-5: var(--y-p-cyan-600); --y-color-data-6: var(--y-p-pink-600); --y-color-data-7: var(--y-p-teal-600); --y-color-data-8: var(--y-p-red-600);
   --y-color-data-grid: var(--y-p-gray-200); --y-color-data-axis: var(--y-p-gray-500);
+  /* исходящее сообщение чата (как в чатах main) */
+  --y-color-msg-out: #dbeafe; --y-color-msg-out-line: #bfdbfe;
   /* тени */
   --y-shadow-sm: 0 1px 2px rgba(15, 23, 42, .08);
   --y-shadow-ring: 0 1px 2px rgba(15, 23, 42, .08), 0 0 0 1px var(--y-color-border);
@@ -117,6 +119,7 @@
   --y-color-data-1: var(--y-p-blue-500); --y-color-data-2: var(--y-p-green-500); --y-color-data-3: var(--y-p-amber-500); --y-color-data-4: var(--y-p-violet-500);
   --y-color-data-5: var(--y-p-cyan-500); --y-color-data-6: var(--y-p-pink-500); --y-color-data-7: var(--y-p-teal-500); --y-color-data-8: var(--y-p-red-500);
   --y-color-data-grid: var(--y-p-ink-700); --y-color-data-axis: var(--y-p-ink-300);
+  --y-color-msg-out: rgba(59, 130, 246, .15); --y-color-msg-out-line: rgba(96, 165, 250, .22);
   --y-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --y-shadow-ring: 0 1px 2px rgba(0, 0, 0, .4), 0 0 0 1px var(--y-color-border);
   --y-shadow-md: 0 4px 16px rgba(0, 0, 0, .45);
