@@ -72,3 +72,4 @@
 /* В «Чатах» .sub — подпись (как в прототипе), а не вложенное меню. */
 .chview .sub { border: 0; margin: 0; padding: 0; color: var(--muted); font-size: 13.5px; }
 .chview .ch-emptyst .sub { max-width: 420px; }
+.top.bare + .content.fill, .top.bare ~ .content.fill { height: 100vh; height: 100dvh; }

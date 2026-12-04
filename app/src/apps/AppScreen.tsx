@@ -51,7 +51,7 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
 
   const crumbs = [{ title: a?.title ?? code }, ...(item && item.title !== a?.title ? [{ title: item.title }] : [])];
   return (
-    <Layout crumbs={crumbs} fill={mode === 'fill'}>
+    <Layout crumbs={crumbs} fill={mode === 'fill'} bare={mode === 'fill'}>
       {err && <div className="note warn" role="alert">{err}</div>}
       <div ref={box} className={`screen${mode === 'fill' ? ' fill' : ''}`} hidden={!!err} />
     </Layout>

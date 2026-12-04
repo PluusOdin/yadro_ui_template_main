@@ -42,6 +42,9 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
     </div>
   );
   const withScreens = apps.filter((a) => a.menu.length);
+  // Пункт экрана активен по файлу и внутреннему пути: «/a/x/» и «/a/x/#/houses» — разные пункты одного экрана.
+  const here = `${route.path}${route.hash ? `#${route.hash}` : ''}`;
+  const screenActive = (to: string) => (to.includes('#') ? here.startsWith(to) : here === to || (route.path === to && !route.hash.startsWith('/') ) || (route.path === to && route.hash === '/'));
   const toConfig = (path: string) => (e: MouseEvent) => { e.preventDefault(); close(); void navigate(path); };
 
   return (
@@ -68,7 +71,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
                 : null}
             </>)}
             {withScreens.map((a) => section(`app:${a.code}`, a.title, false, screensOf(a).map((m) =>
-              nav(screenPath(a.code, m), <ScreenIcon app={a.code} icon={m.icon} />, m.title, route.path === screenPath(a.code, m)))))}
+              nav(screenPath(a.code, m), <ScreenIcon app={a.code} icon={m.icon} />, m.title, screenActive(screenPath(a.code, m))))))}
             {!withScreens.length && <div className="side-empty">Здесь появятся интерфейсы приложений, когда их установят.</div>}
           </nav>
         )}
