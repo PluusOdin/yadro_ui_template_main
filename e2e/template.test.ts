@@ -249,42 +249,29 @@ for (const w of WIDTHS) {
       await ctx.close();
     });
 
-    test('внизу — сотрудник: имя ведёт в «Учётную запись», шестерёнка — окно настроек (Ин-106); «Выйти» — вход', async () => {
+    test('шестерёнка — «Настройка» ядра с «Аккаунтом» у каждого; «Назад» — в шаблон; внизу «Выйти» (Ин-106)', async () => {
       const { ctx, page } = await context(w.width, w.height);
       let shell = await enter(page, 'ivanov');
       if (w.phone) await shell.getByRole('button', { name: 'Меню', exact: true }).click();
-      await shell.locator('aside.side').getByRole('link', { name: /Иванов/ }).click();
-      await page.waitForURL(/\/account$/);
+      await shell.getByRole('link', { name: 'Настройки' }).click();
+      await page.waitForURL(/\/config_core\/settings\/account$/);
+      await page.getByRole('tablist', { name: 'Вкладки аккаунта' }).waitFor();
+      await shot(page, `config-account-${w.width}`);
+      if (w.phone) await page.getByRole('button', { name: 'Меню', exact: true }).click();
+      await page.getByRole('link', { name: 'Назад' }).click();
+      shell = page.frameLocator('iframe.shell-frame');
+      await shell.locator('.app').waitFor();
+      // В «Чатах» строки сотрудника нет.
+      await page.goto(`${stand.origin}/chats`);
+      shell = page.frameLocator('iframe.shell-frame');
+      await shell.locator('.app').waitFor();
+      assert.equal(await shell.locator('.me-row').count(), 0);
       await page.goto(`${stand.origin}/`);
       shell = page.frameLocator('iframe.shell-frame');
       await shell.locator('.app').waitFor();
       if (w.phone) await shell.getByRole('button', { name: 'Меню', exact: true }).click();
-      await shell.getByRole('button', { name: 'Личные настройки' }).click();
-      const win = shell.getByRole('dialog', { name: 'Настройки' });
-      await win.getByText('Безопасность').waitFor();
-      await shot(page, `settings-profile-${w.width}`);
-      // Тема — сразу и в шаблоне, и на странице ядра.
-      await win.getByRole('button', { name: 'Оформление' }).click();
-      await win.getByRole('radio', { name: 'Тёмная' }).click();
-      await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
-      await page.waitForTimeout(400);
-      await shot(page, `settings-dark-${w.width}`);
-      await win.getByRole('radio', { name: 'Светлая' }).click();
-      await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
-      await win.getByRole('button', { name: 'Сессии' }).click();
-      await win.getByText(/Эта сессия/).waitFor();
-      await shot(page, `settings-sessions-${w.width}`);
-      await win.getByRole('button', { name: 'Токены и помощники' }).click();
-      await win.getByText('Личные токены').waitFor();
-      // Новый доступ — окно ядра поверх шаблона.
-      await win.getByRole('button', { name: 'Профиль' }).click();
-      await win.getByRole('button', { name: 'Сменить' }).click();
-      const acc = page.getByRole('dialog', { name: 'Учётная запись' });
-      await acc.getByLabel('Смена пароля').waitFor();
-      await shot(page, `settings-core-account-${w.width}`);
-      await acc.getByRole('button', { name: 'Закрыть окно' }).click();
-      await acc.waitFor({ state: 'detached' });
-      await win.getByRole('button', { name: 'Выйти' }).click();
+      await shot(page, `menu-bottom-${w.width}`);
+      await shell.locator('.me-row').getByRole('button', { name: 'Выйти' }).click();
       await page.getByLabel('Логин').waitFor();
       await ctx.close();
     });

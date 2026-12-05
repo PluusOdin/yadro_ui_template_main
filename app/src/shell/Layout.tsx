@@ -1,16 +1,20 @@
 // Оболочка шаблона main 2.0 — по прототипу интерфейса ядра (yadro-ui, 20–22.11.2026, «Окно Rabot»): слева
 // переключатель «Меню | Чаты» и шестерёнка настройки (знака «// ядро» нет с 2.1.2 — как в Telegram); в «Меню» — разделы
-// (Оргструктура и приложения со своими экранами); внизу аватар и имя сотрудника — «Учётная запись» ядра, справа
-// шестерёнка — окно личных настроек (Ин-106, по образцу Rabot). Шапка 64 px — заголовок и действия.
+// (Оргструктура и приложения со своими экранами); шестерёнка — «Настройка» ядра у каждого сотрудника (первый раздел —
+// «Аккаунт», Ин-106); внизу (кроме «Чатов») аватар, имя и «Выйти». Шапка 64 px — заголовок и действия.
 // Объекты, записи, уведомления по-прежнему открываются по адресам /o/, /r/, /notifications (Ин-63).
-import { Bell, ChevronDown, ChevronRight, Menu, Network, Settings, Shield, Users } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, LogOut, Menu, Network, Settings, Shield, Users } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { shell } from '../bridge.ts';
 import { ChatList } from '../chats/Chats.tsx';
 import { linkProps, navigate, useRoute } from '../router.ts';
-import { useApp } from '../state.tsx';
+import { logout, useApp } from '../state.tsx';
 import { ScreenIcon } from './icons.tsx';
-import { initials, SettingsWindow } from './SettingsWindow.tsx';
+
+const initials = (name: string) => {
+  const w = name.split(/\s+/).filter(Boolean);
+  return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? '')).toUpperCase();
+};
 import { screenPath, screensOf } from './menu.ts';
 
 export interface Crumb { title: string; to?: string }
@@ -23,7 +27,6 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
   const { me, apps, settings, saveSettings, unread } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
-  const [prefs, setPrefs] = useState(false);
   const chats = route.path === '/chats' || route.path.startsWith('/chats/');
   const isOpen = (k: string, dflt: boolean) => settings.open?.[k] ?? dflt;
   const toggle = (k: string, dflt: boolean) => saveSettings({ open: { ...(settings.open ?? {}), [k]: !isOpen(k, dflt) } });
@@ -59,9 +62,8 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
             <button role="tab" aria-selected={!chats} className={chats ? '' : 'on'} onClick={() => { if (chats) void navigate('/'); }}>Меню</button>
             <button role="tab" aria-selected={chats} className={chats ? 'on' : ''} onClick={() => { if (!chats) void navigate('/chats'); }}>Чаты</button>
           </div>
-          {me.config
-            ? <a className="gear" href="/config_core" title="Настройки" aria-label="Настройки" onClick={toConfig('/config_core')}><Settings /></a>
-            : null}
+          {/* «Настройка» — у всех: без флажков в ней только «Аккаунт» (Ин-106). */}
+          <a className="gear" href="/config_core" title="Настройки" aria-label="Настройки" onClick={toConfig('/config_core')}><Settings /></a>
         </div>
         {chats ? <ChatList onPick={close} /> : (
           <nav className="side-nav" aria-label="Разделы">
@@ -78,12 +80,14 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
           </nav>
         )}
         <div className="sp" />
-        <div className="me-row">
-          <a className="nav me" href="/account" title="Учётная запись" onClick={toConfig('/account')}>
-            <span className="ava">{initials(me.title)}</span><span className="t">{me.title}</span>
-          </a>
-          <button className="gear me-gear" title="Настройки" aria-label="Личные настройки" onClick={() => { close(); setPrefs(true); }}><Settings /></button>
-        </div>
+        {!chats && (
+          <div className="me-row">
+            <div className="nav me">
+              <span className="ava">{initials(me.title)}</span><span className="t">{me.title}</span>
+            </div>
+            <button className="gear me-gear" title="Выйти" aria-label="Выйти" onClick={logout}><LogOut /></button>
+          </div>
+        )}
       </aside>
       <div className="main">
         <header className={`top${bare ? ' bare' : ''}`}>
@@ -106,7 +110,6 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
         </header>
         <main className={`content${fill ? ' fill' : ''}`}>{children}</main>
       </div>
-      {prefs && <SettingsWindow onClose={() => setPrefs(false)} />}
     </div>
   );
 }

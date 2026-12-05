@@ -2,14 +2,14 @@
 // Без библиотеки состояния: контекст React и запросы. Работает сессией интерфейса (06-ui-shell.md, А-33): флажки
 // настройки в ней выключены, вход в /config_core — признак me.config.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { onPreferences, preferencesChanged, shell } from './bridge.ts';
+import { shell } from './bridge.ts';
 import { call, errorText, type Me } from './api/client.ts';
 import type { ModelM, ObjectM } from './api/model.ts';
 import { setZone } from './time.ts';
 
 /**
  * Личные настройки шаблона — свой документ шаблона в /me/settings (Ин-60): ядро его не видит и не затирает.
- * theme и timezone приходят в нём только для чтения; меняет их setPreferences — PATCH /me/preferences (Ин-106).
+ * theme и timezone приходят в нём только для чтения: их меняет сотрудник на «Учётной записи».
  */
 export interface Settings {
   theme?: 'light' | 'dark' | 'system';
@@ -46,8 +46,6 @@ interface Ctx {
   object(key: string): ObjectM | undefined;
   settings: Settings;
   saveSettings(patch: Partial<Settings>): void;
-  /** Тема и пояс сотрудника — для ядра и шаблона (Ин-106); null — убрать. */
-  setPreferences(p: { theme?: Settings['theme'] | null; timezone?: string | null }): Promise<void>;
   apps: AppMenu[];
   unread: number;
   refreshUnread(): void;
@@ -142,26 +140,12 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
       .then((r) => setUnread(r.count ?? 0), () => setUnread(0));
   }, [me.employee]);
 
-  const loadSettings = useCallback(() => call<Settings>('GET', '/me/settings').then(
-    (s) => { current.current = s; setSettings(s); setZone(s.timezone); setSettingsOk(true); },
-    () => setSettingsOk((ok) => ok ?? false),
-  ), []);
-  useEffect(() => onPreferences(() => { void loadSettings(); }), [loadSettings]);
-  const setPreferences = useCallback(async (p: { theme?: Settings['theme'] | null; timezone?: string | null }) => {
-    const r = await call<Pick<Settings, 'theme' | 'timezone'>>('PATCH', '/me/preferences', { body: p });
-    const { theme: _t, timezone: _z, ...rest } = current.current;
-    void _t; void _z;
-    const next = { ...rest, ...r };
-    current.current = next;
-    setSettings(next);
-    setZone(next.timezone);
-    // Тему рисует страница ядра (yadro.theme): пусть перечитает.
-    preferencesChanged();
-  }, []);
-
   useEffect(() => {
     loadModel().catch(fail);
-    void loadSettings();
+    call<Settings>('GET', '/me/settings').then(
+      (s) => { current.current = s; setSettings(s); setZone(s.timezone); setSettingsOk(true); },
+      () => setSettingsOk(false),
+    );
     void loadApps();
     refreshUnread();
     // Уведомления — раз в минуту; модель и приложения — при возврате на вкладку: заголовок версии модели (Ин-18)
@@ -175,7 +159,7 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     };
     document.addEventListener('visibilitychange', vis);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
-  }, [loadModel, loadApps, refreshUnread, fail, loadSettings]);
+  }, [loadModel, loadApps, refreshUnread, fail]);
 
   const saveSettings = useCallback((patch: Partial<Settings>) => {
     const next = { ...current.current, ...patch };
@@ -190,10 +174,10 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     me, model,
     // По основному ключу, а если его сменили — по любому ID объекта (Д-22): ссылка с прежним ID не ломается.
     object: (key) => model.objects.find((o) => o.key === key && !o.deleted) ?? model.objects.find((o) => !o.deleted && o.ids?.some((x) => x.id === key)),
-    settings, saveSettings, setPreferences, apps, unread, refreshUnread, toast, fail, reloadModel: loadModel,
+    settings, saveSettings, apps, unread, refreshUnread, toast, fail, reloadModel: loadModel,
     confirm: async (a) => (await ask(a)) === true,
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
-  } : null), [me, model, settings, saveSettings, setPreferences, apps, unread, refreshUnread, toast, fail, loadModel, ask]);
+  } : null), [me, model, settings, saveSettings, apps, unread, refreshUnread, toast, fail, loadModel, ask]);
 
   if (!value) return <div className="center"><div className="muted">Загрузка…</div><Toasts list={toasts} /></div>;
   return (
