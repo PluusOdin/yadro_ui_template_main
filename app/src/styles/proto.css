@@ -11,9 +11,13 @@
 
 /* Левое меню */
 .side { padding: 0 12px 12px; gap: 4px; }
-.side .ws { display: flex; align-items: center; height: 64px; margin: 0 -12px 8px; padding: 0 0 0 18px; flex: none; }
-.side .ws .cmt { color: var(--muted); font-size: 16px; font-weight: 600; padding-left: 6px; line-height: 1; font-family: var(--f-mono); }
-.sw { display: flex; gap: 8px; margin: 0 0 10px; }
+.sw { display: flex; gap: 8px; margin: 12px 0 10px; }
+/* Подложка переключателя и шестерёнки — цвета прототипа 1:1 (yadro-ui/web/style.css), не «утопленный фон» кита. */
+.side { --seg: #f3f4f6; }
+:root[data-theme="dark"] .side { --seg: #1f1f1f; }
+/* Внизу — сотрудник: аватар и имя, как в Telegram; ведёт в «Учётную запись». */
+.nav.me { margin-top: 8px; gap: 10px; padding: 6px 8px; }
+.nav.me .ava { width: 28px; height: 28px; font-size: 11px; flex: none; }
 .seg { flex: 1; display: flex; background: var(--seg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .seg button { flex: 1; border: 0; background: none; border-radius: 7px; padding: 6px 0; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
 .seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--t-shadow-ring); font-weight: 500; }
