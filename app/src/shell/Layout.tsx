@@ -1,7 +1,7 @@
 // Оболочка шаблона main 2.0 — по прототипу интерфейса ядра (yadro-ui, 20–22.11.2026, «Окно Rabot»): слева
 // переключатель «Меню | Чаты» и шестерёнка настройки (знака «// ядро» нет с 2.1.2 — как в Telegram); в «Меню» — разделы
-// (Оргструктура и приложения со своими экранами); внизу аватар и имя сотрудника — открывают «Учётную запись» ядра
-// (тема, пояс, пароль, сессии, «Выйти»). Шапка 64 px — заголовок и действия.
+// (Оргструктура и приложения со своими экранами); внизу аватар и имя сотрудника — «Учётная запись» ядра, справа
+// шестерёнка — окно личных настроек (Ин-106, по образцу Rabot). Шапка 64 px — заголовок и действия.
 // Объекты, записи, уведомления по-прежнему открываются по адресам /o/, /r/, /notifications (Ин-63).
 import { Bell, ChevronDown, ChevronRight, Menu, Network, Settings, Shield, Users } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
@@ -10,6 +10,7 @@ import { ChatList } from '../chats/Chats.tsx';
 import { linkProps, navigate, useRoute } from '../router.ts';
 import { useApp } from '../state.tsx';
 import { ScreenIcon } from './icons.tsx';
+import { initials, SettingsWindow } from './SettingsWindow.tsx';
 import { screenPath, screensOf } from './menu.ts';
 
 export interface Crumb { title: string; to?: string }
@@ -17,16 +18,12 @@ export interface Crumb { title: string; to?: string }
 export const LOGO = './brand/logo.svg';
 export const BRAND = 'Плюс один';
 
-const initials = (name: string) => {
-  const w = name.split(/\s+/).filter(Boolean);
-  return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? '')).toUpperCase();
-};
-
 export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean; bare?: boolean }) {
   const app = useApp();
   const { me, apps, settings, saveSettings, unread } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
+  const [prefs, setPrefs] = useState(false);
   const chats = route.path === '/chats' || route.path.startsWith('/chats/');
   const isOpen = (k: string, dflt: boolean) => settings.open?.[k] ?? dflt;
   const toggle = (k: string, dflt: boolean) => saveSettings({ open: { ...(settings.open ?? {}), [k]: !isOpen(k, dflt) } });
@@ -81,9 +78,12 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
           </nav>
         )}
         <div className="sp" />
-        <a className="nav me" href="/account" title="Учётная запись" onClick={toConfig('/account')}>
-          <span className="ava">{initials(me.title)}</span><span className="t">{me.title}</span>
-        </a>
+        <div className="me-row">
+          <a className="nav me" href="/account" title="Учётная запись" onClick={toConfig('/account')}>
+            <span className="ava">{initials(me.title)}</span><span className="t">{me.title}</span>
+          </a>
+          <button className="gear me-gear" title="Настройки" aria-label="Личные настройки" onClick={() => { close(); setPrefs(true); }}><Settings /></button>
+        </div>
       </aside>
       <div className="main">
         <header className={`top${bare ? ' bare' : ''}`}>
@@ -106,6 +106,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
         </header>
         <main className={`content${fill ? ' fill' : ''}`}>{children}</main>
       </div>
+      {prefs && <SettingsWindow onClose={() => setPrefs(false)} />}
     </div>
   );
 }

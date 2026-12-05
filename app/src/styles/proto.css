@@ -16,8 +16,62 @@
 .side { --seg: #f3f4f6; }
 :root[data-theme="dark"] .side { --seg: #1f1f1f; }
 /* Внизу — сотрудник: аватар и имя, как в Telegram; ведёт в «Учётную запись». */
-.nav.me { margin-top: 8px; gap: 10px; padding: 6px 8px; }
+.me-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.nav.me { flex: 1; min-width: 0; gap: 10px; padding: 6px 8px; }
+.nav.me .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav.me .ava { width: 28px; height: 28px; font-size: 11px; flex: none; }
+.me-gear { height: 40px; }
+
+/* Окно личных настроек (Ин-106) — по окну настроек Rabot (rabot-window/src/modules/settings): шапка, разделы слева,
+   карточки со строками справа; на телефоне разделы — полоса «пилюль». */
+.sw-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(4px); }
+.sw { display: flex; flex-direction: column; width: 100%; max-width: 896px; height: 90vh; overflow: hidden; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, .25); }
+.sw-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.sw-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.sw-head .btn.icon { width: 40px; height: 40px; color: var(--muted); }
+.sw-body { flex: 1; min-height: 0; display: flex; }
+.sw-side { flex: none; width: 224px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--hover) 30%, transparent); }
+.sw-side nav { display: flex; flex-direction: column; gap: 4px; padding: 12px; height: 100%; box-sizing: border-box; }
+.sw-item { display: flex; align-items: center; gap: 12px; border: 0; background: none; border-radius: 8px; padding: 10px 12px; text-align: left;
+  font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); cursor: pointer; transition: background-color .15s, color .15s; }
+.sw-item svg { width: 16px; height: 16px; flex: none; }
+.sw-item:hover { background: color-mix(in srgb, var(--hover) 50%, transparent); color: var(--fg); }
+.sw-item.on { background: var(--hover); color: var(--fg); }
+.sw-item.out { margin-top: auto; color: var(--danger); }
+.sw-item.out:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.sw-sep { height: 1px; margin: 6px 4px; background: var(--line); }
+.sw-main { flex: 1; min-width: 0; overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 32px; }
+.sw-sec { display: flex; flex-direction: column; gap: 12px; }
+.sw-sec h3 { margin: 0; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.sw-sec p { margin: 4px 0 0; font-size: 14px; }
+.sw-card { border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--card) 50%, transparent); }
+.sw-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
+.sw-row + .sw-row { border-top: 1px solid var(--line); }
+.sw-l { min-width: 0; flex: 1; font-size: 14px; }
+.sw-t { font-weight: 500; color: var(--fg); }
+.sw-l .muted { margin-top: 2px; }
+.sw-v { flex: none; display: flex; gap: 8px; align-items: center; }
+.sw-v .seg { flex: none; }
+.sw-v .seg button { padding: 6px 12px; flex: none; }
+.sw-zone { width: 240px; max-width: 50vw; }
+.sw-me { display: flex; align-items: center; gap: 16px; }
+.sw-name { font-size: 18px; font-weight: 600; }
+.ava.big { width: 56px; height: 56px; font-size: 18px; }
+@media (max-width: 760px) {
+  .sw-back { padding: 0; }
+  .sw { height: 100%; max-width: none; border: 0; border-radius: 0; }
+  .sw-body { flex-direction: column; }
+  .sw-side { width: auto; border-right: 0; border-bottom: 1px solid var(--line); background: none; }
+  .sw-side nav { flex-direction: row; overflow-x: auto; padding: 8px 12px; height: auto; }
+  .sw-item { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; }
+  .sw-item.out { margin-top: 0; }
+  .sw-sep { display: none; }
+  .sw-main { padding: 16px; gap: 24px; }
+  .sw-row { flex-wrap: wrap; }
+  .sw-v { flex-wrap: wrap; }
+}
 .seg { flex: 1; display: flex; background: var(--seg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .seg button { flex: 1; border: 0; background: none; border-radius: 7px; padding: 6px 0; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
 .seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--t-shadow-ring); font-weight: 500; }
