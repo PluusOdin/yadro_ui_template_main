@@ -241,4 +241,7 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .side .screen.chside { flex: 1; min-height: 0; margin: 0 -12px -12px; }
 .side .screen.chside > iframe { height: 100% !important; border: 0 !important; border-radius: 0; background: transparent; }
 .screen.chview { height: 100vh; height: 100dvh; min-height: 0; }
-@media (max-width: 760px) { .screen.chview { height: calc(100dvh - 48px); } }
+
+/* «Чаты»: шапки нет и на телефоне — назад из чата ведёт стрелка в чате; список без чата — на весь экран. */
+.top.nochrome { display: none !important; }
+@media (max-width: 760px) { .screen.chview { height: 100dvh; } .side.full { width: 100vw; transition: none; } }

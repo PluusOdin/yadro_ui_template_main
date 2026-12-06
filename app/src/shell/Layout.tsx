@@ -27,7 +27,17 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
   const { me, apps, settings, saveSettings, unread } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
+  // Телефон: в «Чатах» без открытого чата список занимает весь экран (как в Telegram), шапки нет — назад из чата
+  // ведёт стрелка в самом чате.
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 760px)');
+    const on = () => setPhone(q.matches);
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  }, []);
   const chats = route.path === '/chats';
+  const listOnly = chats && phone && !route.hash.replace(/^\//, '');
   const isOpen = (k: string, dflt: boolean) => settings.open?.[k] ?? dflt;
   const toggle = (k: string, dflt: boolean) => saveSettings({ open: { ...(settings.open ?? {}), [k]: !isOpen(k, dflt) } });
   const close = () => setOpen(false);
@@ -57,8 +67,8 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
 
   return (
     <div className="app">
-      {open && <div className="scrim" onClick={close} />}
-      <aside className={`side${open ? ' open' : ''}`} aria-label="Меню">
+      {open && !listOnly && <div className="scrim" onClick={close} />}
+      <aside className={`side${open || listOnly ? ' open' : ''}${listOnly ? ' full' : ''}`} aria-label="Меню">
         <div className="sw">
           <div className="seg" role="tablist" aria-label="Меню или чаты">
             <button role="tab" aria-selected={!chats} className={chats ? '' : 'on'} onClick={() => { if (chats) void navigate('/'); }}>Меню</button>
@@ -92,7 +102,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
         )}
       </aside>
       <div className="main">
-        <header className={`top${bare ? ' bare' : ''}`}>
+        <header className={`top${bare ? ' bare' : ''}${chats ? ' nochrome' : ''}`}>
           <button className="btn icon ghost burger" aria-label="Меню" onClick={() => setOpen(true)}><Menu /></button>
           <nav className="crumbs" aria-label="Путь">
             {crumbs.map((c, i) => (
