@@ -6,7 +6,7 @@
 import { Bell, ChevronDown, ChevronRight, LogOut, Menu, Network, Settings, Shield, Users } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { shell } from '../bridge.ts';
-import { ChatList } from '../chats/Chats.tsx';
+import { ChatList, chatsApp } from '../chats/Chats.tsx';
 import { linkProps, navigate, useRoute } from '../router.ts';
 import { logout, useApp } from '../state.tsx';
 import { ScreenIcon } from './icons.tsx';
@@ -27,7 +27,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
   const { me, apps, settings, saveSettings, unread } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
-  const chats = route.path === '/chats' || route.path.startsWith('/chats/');
+  const chats = route.path === '/chats';
   const isOpen = (k: string, dflt: boolean) => settings.open?.[k] ?? dflt;
   const toggle = (k: string, dflt: boolean) => saveSettings({ open: { ...(settings.open ?? {}), [k]: !isOpen(k, dflt) } });
   const close = () => setOpen(false);
@@ -47,7 +47,9 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
       {isOpen(k, dflt) && <div className="appsub">{body}</div>}
     </div>
   );
-  const withScreens = apps.filter((a) => a.menu.length);
+  // Приложение, занявшее место чатов, живёт во вкладке «Чаты», а не в меню.
+  const chatsCode = chatsApp(apps)?.app.code;
+  const withScreens = apps.filter((a) => a.menu.length && a.code !== chatsCode);
   // Пункт экрана активен по файлу и внутреннему пути: «/a/x/» и «/a/x/#/houses» — разные пункты одного экрана.
   const here = `${route.path}${route.hash ? `#${route.hash}` : ''}`;
   const screenActive = (to: string) => (to.includes('#') ? here.startsWith(to) : here === to || (route.path === to && !route.hash.startsWith('/') ) || (route.path === to && route.hash === '/'));

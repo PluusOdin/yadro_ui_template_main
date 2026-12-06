@@ -25,7 +25,8 @@ const READ_ONLY = ['theme', 'timezone'] as const;
 
 /** Пункт меню экрана (Пр-22, Пр-61): иконка, группа, порядок, описание, режим области (Ин-69). */
 export interface MenuItem { title: string; path: string; icon?: string; group?: string; order?: number; description?: string; mode?: 'auto' | 'fill' }
-export interface AppMenu { code: string; title: string; status: string; menu: MenuItem[] }
+/** ui — раздел манифеста как есть, с подсказками для main (Пр-78), например ui.chats — место чатов. */
+export interface AppMenu { code: string; title: string; status: string; menu: MenuItem[]; ui?: Record<string, unknown> | null }
 export interface ToastAction { label: string; run: () => void }
 interface Toast { id: number; text: string; bad: boolean; action?: ToastAction }
 

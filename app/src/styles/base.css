@@ -237,3 +237,8 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
   .tools .btn, .top .btn { padding: 0 11px; }
   .tools .search { flex-basis: 100%; order: -1; }
 }
+/* Место чатов (Пр-78): список приложения чатов — во всю высоту левого меню, без рамки; переписка — во всю область. */
+.side .screen.chside { flex: 1; min-height: 0; margin: 0 -12px -12px; }
+.side .screen.chside > iframe { height: 100% !important; border: 0 !important; border-radius: 0; background: transparent; }
+.screen.chview { height: 100vh; height: 100dvh; min-height: 0; }
+@media (max-width: 760px) { .screen.chview { height: calc(100dvh - 48px); } }
