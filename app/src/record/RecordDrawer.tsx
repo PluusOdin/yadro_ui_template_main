@@ -274,7 +274,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
             ))}
           </div>
         )}
-        <div className="db">{body}</div>
+        <div className="db">{rec && <RobotAsks record={rec.id} onAnswered={() => { onChanged(); void load(); }} />}{body}</div>
         {tab === 'fields' && !gone && (isNew || rec) && (
           <div className="df">
             {(isNew || (rec?.access.update && !rec.trash)) && <button className="btn pri" disabled={busy || (!dirty && !isNew)} onClick={() => void save()}><Save />{isNew ? 'Создать' : 'Сохранить'}</button>}
@@ -457,5 +457,32 @@ function History({ rec, o, onUndone }: { rec: Rec; o: ObjectM; onUndone: () => v
       })}
       {next && <button className="btn" onClick={() => void load(next)}>Показать ещё</button>}
     </div>
+  );
+}
+
+interface AskOut { id: string; robotTitle: string; text: string; options: string[]; deadline: string }
+
+/** Вопросы роботов мне по записи («спросить человека», ядро — роботы v2): текст и кнопки вариантов. */
+function RobotAsks({ record, onAnswered }: { record: string; onAnswered: () => void }) {
+  const app = useApp();
+  const [items, setItems] = useState<AskOut[]>([]);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => call<{ items: AskOut[] }>('GET', `/me/asks?record=${record}`).then((r) => setItems(r.items), () => setItems([])), [record]);
+  useEffect(() => { void load(); }, [load]);
+  const answer = async (id: string, a: string) => {
+    setBusy(true);
+    try { await call('POST', `/robots/asks/${id}/answer`, { body: { answer: a } }); app.toast(`Ответ «${a}» отправлен роботу`); await load(); setTimeout(onAnswered, 1500); } catch (e) { app.fail(e); } finally { setBusy(false); }
+  };
+  if (!items.length) return null;
+  return (
+    <>{items.map((q) => (
+      <div key={q.id} className="y-alert y-alert--warning" role="alert" style={{ marginBottom: 12 }}><div className="y-alert__body">
+        <div><b>Робот «{q.robotTitle}» спрашивает:</b> {q.text}</div>
+        <div className="y-row" style={{ marginTop: 8, gap: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
+          {q.options.map((o, k) => <button key={o} type="button" className={`y-btn y-btn--sm${k === 0 ? ' y-btn--primary' : ''}`} disabled={busy} onClick={() => void answer(q.id, o)}>{o}</button>)}
+          <span className="muted small">ответить до {fmtMoment(q.deadline)}</span>
+        </div>
+      </div></div>
+    ))}</>
   );
 }
