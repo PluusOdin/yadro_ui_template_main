@@ -7,7 +7,7 @@
 //   input.y-input[list]        → поиск с подсказками из <datalist>
 //   input.y-input[type=color]  → кружок с цветом: палитра кита (--y-color-data-1…8) и свой цвет #rrggbb
 //   [data-y-tip="текст"]       → подсказка при наведении и фокусе
-//   [data-y-menu="#id"]        → меню действий из <template id> со строками y-option
+//   [data-y-menu="#id"]        → меню действий из <template id> со строками y-option (> 7 пунктов — с поиском)
 //   .y-search input            → крестик «очистить»
 //   [role=tablist]             → стрелки клавиатуры
 //   .y-board                   → перетаскивание карточек (и клавишами: Alt+← / Alt+→)
@@ -384,7 +384,8 @@
     const src = tpl.content ? tpl.content : tpl;
     const items = [...src.children].map((n) => (n.matches('.y-listbox__sep, hr') ? { sep: true } : n.matches('.y-listbox__group') ? { group: n.textContent }
       : { value: n.dataset.value || n.textContent.trim(), label: n.textContent.trim(), hint: n.dataset.hint, danger: n.classList.contains('y-option--danger'), icon: n.querySelector('svg')?.outerHTML || '', disabled: n.hasAttribute('aria-disabled') }));
-    const box = listbox({ items, selected: [], role: 'menu', onPick: (it) => { closePop(); b.focus(); b.dispatchEvent(new CustomEvent('y-menu', { bubbles: true, detail: it.value })); } });
+    // Длинное меню — с поиском, как список выбора (> 7 пунктов, 07.12.2026).
+    const box = listbox({ items, selected: [], role: 'menu', search: items.filter((it) => !it.sep && !it.group).length > 7, onPick: (it) => { closePop(); b.focus(); b.dispatchEvent(new CustomEvent('y-menu', { bubbles: true, detail: it.value })); } });
     b.setAttribute('aria-haspopup', 'menu');
     showPop(box, b);
     box.focusFirst();
