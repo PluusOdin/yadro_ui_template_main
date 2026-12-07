@@ -584,7 +584,10 @@
 /* диалог: <dialog class="y-dialog"> */
 /* окно — как диалоги «Плюс один» (07.12.2026): фон страницы и тонкая рамка, без светлой заливки */
 .y-dialog { border: 1px solid var(--y-color-border); padding: 0; border-radius: var(--y-radius-xl); background: var(--y-color-bg-canvas); color: var(--y-color-text); box-shadow: var(--y-shadow-lg);
-  width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 64px);
+  /* верх окна закреплён (владелец 07.12.2026): при смене вкладки высота меняется, а окно не прыгает — растёт вниз */
+  margin: 10vh auto auto; max-height: 85vh; }
+@media (max-width: 760px) { .y-dialog { margin-top: 5vh; max-height: 90vh; } }
 /* ::backdrop не наследует переменные страницы в Safari и части браузеров — цвета затемнения прямо здесь, и размытие
    с префиксом для Safari (07.12.2026: у владельца на Mac не было ни затемнения, ни размытия). */
 .y-dialog::backdrop { background: rgba(255, 255, 255, .6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
