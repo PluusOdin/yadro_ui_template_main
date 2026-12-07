@@ -583,7 +583,10 @@
 /* диалог: <dialog class="y-dialog"> */
 .y-dialog { border: 0; padding: 0; border-radius: var(--y-radius-xl); background: var(--y-color-bg-overlay); color: var(--y-color-text); box-shadow: var(--y-shadow-lg);
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }
-.y-dialog::backdrop { background: var(--y-color-scrim); backdrop-filter: blur(2px); }
+/* ::backdrop не наследует переменные страницы в Safari и части браузеров — цвета затемнения прямо здесь, и размытие
+   с префиксом для Safari (07.12.2026: у владельца на Mac не было ни затемнения, ни размытия). */
+.y-dialog::backdrop { background: rgba(255, 255, 255, .6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+:root[data-theme="dark"] .y-dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .y-dialog[open] { animation: y-pop var(--y-motion-base) var(--y-motion-ease); display: flex; flex-direction: column; }
 .y-dialog__head { display: flex; align-items: center; gap: var(--y-space-200); padding: var(--y-space-400) var(--y-space-500) var(--y-space-200); }
 .y-dialog__title { font-size: var(--y-font-size-lg); font-weight: var(--y-font-weight-semibold); margin: 0; flex: 1; }
@@ -595,7 +598,8 @@
 /* боковая панель — как карточка записи в «Плюс один» (07.12.2026): фон страницы, скругление слева, размытие позади */
 .y-drawer { border: 0; padding: 0; margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(440px, 100vw); background: var(--y-color-bg-canvas); color: var(--y-color-text);
   box-shadow: var(--y-shadow-lg); border-left: 1px solid var(--y-color-border); border-radius: 16px 0 0 16px; }
-.y-drawer::backdrop { background: var(--y-color-scrim); backdrop-filter: blur(3px); }
+.y-drawer::backdrop { background: rgba(255, 255, 255, .6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+:root[data-theme="dark"] .y-drawer::backdrop { background: rgba(0, 0, 0, .5); }
 .y-drawer[open] { display: flex; flex-direction: column; animation: y-slide var(--y-motion-slow) var(--y-motion-ease); }
 .y-drawer__head { display: flex; align-items: center; gap: var(--y-space-200); padding: 0 var(--y-space-400) 0 var(--y-space-500); min-height: 64px; border-bottom: 1px solid var(--y-color-border); }
 .y-drawer__title { font-size: var(--y-font-size-lg); font-weight: var(--y-font-weight-semibold); margin: 0; flex: 1; }
