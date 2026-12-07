@@ -573,8 +573,11 @@
 
 /* пустое состояние */
 .y-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--y-space-200); padding: var(--y-space-1000) var(--y-space-400); text-align: center; color: var(--y-color-text-muted); }
-.y-empty__icon { width: 44px; height: 44px; border-radius: var(--y-radius-lg); background: var(--y-color-bg-sunken); display: grid; place-items: center; color: var(--y-color-icon); margin-bottom: var(--y-space-100); }
-.y-empty__title { color: var(--y-color-text); font-weight: var(--y-font-weight-semibold); font-size: var(--y-font-size-lg); }
+/* пустое состояние — как в «Чатах» (07.12.2026): круглая иконка с обводкой, заголовок, описание узкой колонкой */
+.y-empty__icon { width: 56px; height: 56px; border-radius: 50%; background: var(--y-color-segment-track, var(--y-color-bg-sunken)); border: 1px solid var(--y-color-border); display: grid; place-items: center; color: var(--y-color-text-muted); margin-bottom: var(--y-space-100); }
+.y-empty__icon svg { width: 24px; height: 24px; }
+.y-empty > p, .y-empty__text { margin: 0; max-width: 420px; }
+.y-empty__title { color: var(--y-color-text); font-weight: var(--y-font-weight-semibold); font-size: 17px; }
 
 /* ════ 8. Всплывающее ═══════════════════════════════════════════════════════ */
 /* диалог: <dialog class="y-dialog"> */
