@@ -48,8 +48,6 @@ interface Ctx {
   settings: Settings;
   saveSettings(patch: Partial<Settings>): void;
   apps: AppMenu[];
-  unread: number;
-  refreshUnread(): void;
   toast(text: string, bad?: boolean, action?: ToastAction): void;
   fail(e: unknown): void;
   /** Подтверждение: true — да. */
@@ -67,7 +65,6 @@ export const useApp = (): Ctx => {
 };
 
 /** Условие «мои непрочитанные» (Ин-10). */
-export const unreadWhere = (employee: string) => [{ field: 'read', op: 'eq', value: false }, { field: 'responsible', op: 'eq', value: employee }];
 
 function Toasts({ list }: { list: Toast[] }) {
   return (
@@ -116,7 +113,6 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   const [settingsOk, setSettingsOk] = useState<boolean | null>(null);
   const current = useRef<Settings>({});
   const [apps, setApps] = useState<AppMenu[]>([]);
-  const [unread, setUnread] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asks, setAsks] = useState<AskState[]>([]);
   const seq = useRef(0);
@@ -134,12 +130,6 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
 
   const loadModel = useCallback(async () => { setModel(await call<ModelM>('GET', '/model')); }, []);
   const loadApps = useCallback(() => call<{ items: AppMenu[] }>('GET', '/apps').then((r) => setApps(r.items), () => setApps([])), []);
-  // Только свои уведомления (Ин-10): адресат — запись «Сотрудники» вошедшего.
-  const refreshUnread = useCallback(() => {
-    if (!me.employee) { setUnread(0); return; }
-    call<{ count?: number }>('POST', '/objects/notification/records/query', { body: { where: unreadWhere(me.employee), count: true, limit: 1 } })
-      .then((r) => setUnread(r.count ?? 0), () => setUnread(0));
-  }, [me.employee]);
 
   useEffect(() => {
     loadModel().catch(fail);
@@ -148,19 +138,15 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
       () => setSettingsOk(false),
     );
     void loadApps();
-    refreshUnread();
-    // Уведомления — раз в минуту; модель и приложения — при возврате на вкладку: заголовок версии модели (Ин-18)
-    // из рамки шаблона не виден — ядро не открывает его для чужого источника.
-    const t = setInterval(refreshUnread, 60_000);
+    // Модель и приложения — при возврате на вкладку: заголовок версии модели (Ин-18) из рамки шаблона не виден.
     const vis = () => {
       if (document.visibilityState !== 'visible') return;
-      refreshUnread();
       loadModel().catch(() => undefined);
       void loadApps();
     };
     document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
-  }, [loadModel, loadApps, refreshUnread, fail]);
+    return () => { document.removeEventListener('visibilitychange', vis); };
+  }, [loadModel, loadApps, fail]);
 
   const saveSettings = useCallback((patch: Partial<Settings>) => {
     const next = { ...current.current, ...patch };
@@ -175,10 +161,10 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     me, model,
     // По основному ключу, а если его сменили — по любому ID объекта (Д-22): ссылка с прежним ID не ломается.
     object: (key) => model.objects.find((o) => o.key === key && !o.deleted) ?? model.objects.find((o) => !o.deleted && o.ids?.some((x) => x.id === key)),
-    settings, saveSettings, apps, unread, refreshUnread, toast, fail, reloadModel: loadModel,
+    settings, saveSettings, apps, toast, fail, reloadModel: loadModel,
     confirm: async (a) => (await ask(a)) === true,
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
-  } : null), [me, model, settings, saveSettings, apps, unread, refreshUnread, toast, fail, loadModel, ask]);
+  } : null), [me, model, settings, saveSettings, apps, toast, fail, loadModel, ask]);
 
   if (!value) return <div className="center"><div className="muted">Загрузка…</div><Toasts list={toasts} /></div>;
   return (

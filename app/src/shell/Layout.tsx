@@ -2,8 +2,8 @@
 // переключатель «Меню | Чаты» и шестерёнка настройки (знака «// ядро» нет с 2.1.2 — как в Telegram); в «Меню» — разделы
 // (Оргструктура и приложения со своими экранами); шестерёнка — «Настройка» ядра у каждого сотрудника (первый раздел —
 // «Аккаунт», Ин-106); внизу (кроме «Чатов») аватар, имя и «Выйти». Шапка 64 px — заголовок и действия.
-// Объекты, записи, уведомления по-прежнему открываются по адресам /o/, /r/, /notifications (Ин-63).
-import { Bell, ChevronDown, ChevronRight, LogOut, Menu, Network, Settings, Shield, Users } from 'lucide-react';
+// Объекты и записи по-прежнему открываются по адресам /o/, /r/ (Ин-63).
+import { ChevronDown, ChevronRight, LogOut, Menu, Network, Settings, Shield, Users } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { shell } from '../bridge.ts';
 import { ChatList, chatsApp } from '../chats/Chats.tsx';
@@ -24,7 +24,7 @@ export const BRAND = 'Плюс один';
 
 export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean; bare?: boolean }) {
   const app = useApp();
-  const { me, apps, settings, saveSettings, unread } = app;
+  const { me, apps, settings, saveSettings } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
   // Телефон: в «Чатах» без открытого чата список занимает весь экран (как в Telegram), шапки нет — назад из чата
@@ -114,11 +114,6 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
           </nav>
           <div className="sp" />
           {actions}
-          {unread > 0 && (
-            <a className={`btn icon ghost bell${route.path === '/notifications' ? ' on' : ''}`} aria-label={`Уведомления: ${unread}`} title="Уведомления" {...linkProps('/notifications')}>
-              <Bell /><span className="count">{unread > 99 ? '99+' : unread}</span>
-            </a>
-          )}
         </header>
         <main className={`content${fill ? ' fill' : ''}`}>{children}</main>
       </div>

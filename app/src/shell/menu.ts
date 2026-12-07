@@ -6,7 +6,7 @@ import { objectGroups, type ObjectM } from '../api/model.ts';
 import type { AppMenu, MenuItem } from '../state.tsx';
 
 /** Объекты, которых нет в меню: их показывает шаблон по-своему. */
-const NOT_IN_MENU = new Set(['notification']);
+const NOT_IN_MENU = new Set<string>();
 
 export const inMenu = (o: ObjectM): boolean => !o.deleted && !NOT_IN_MENU.has(o.key);
 

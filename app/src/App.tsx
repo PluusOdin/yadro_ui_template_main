@@ -1,12 +1,11 @@
 // Страницы шаблона по адресу (06-ui-shell.md, Ин-63): обязательные адреса /r/, /o/, /a/ и свои — «/» («Сотрудники»),
-// /org/employees, /org/structure, /chats#<путь приложения чатов> и /notifications.
+// /org/employees, /org/structure, /chats#<путь приложения чатов>.
 // Незнакомый адрес — «нет такой страницы» с путём на главную.
 import { Component, type ReactNode } from 'react';
 import { AppScreen } from './apps/AppScreen.tsx';
 import { ObjectPage } from './list/ObjectPage.tsx';
 import { ChatPage } from './chats/Chats.tsx';
 import { Employees, Structure } from './pages/Org.tsx';
-import { Notifications } from './pages/Notifications.tsx';
 import { RecordPage } from './record/RecordPage.tsx';
 import { linkProps, useRoute } from './router.ts';
 import { Layout } from './shell/Layout.tsx';
@@ -39,7 +38,6 @@ function Pages() {
   if (path === '/' || path === '/org/employees') return <Employees />;
   if (path === '/org/structure') return <Structure />;
   if (path === '/chats') return <ChatPage />;
-  if (path === '/notifications') return <Notifications />;
   let m: RegExpMatchArray | null;
   if ((m = /^\/o\/([^/]+)$/.exec(path))) {
     let key: string;
