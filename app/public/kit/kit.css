@@ -679,9 +679,9 @@
 .y-segmented__item[aria-checked="true"] { background: var(--y-color-bg-canvas); color: var(--y-color-text); box-shadow: var(--y-shadow-ring); font-weight: var(--y-font-weight-medium); }
 .y-segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 /* фильтры в полосе — узкие списки, поиск — узкое поле; на телефоне — во всю ширину */
-.y-filterbar > .y-select { width: 180px; flex: none; }
+.y-filterbar > .y-select, .y-filterbar > .y-date { width: 180px; flex: none; }
 .y-filterbar > .y-search { flex: 0 1 240px; }
-@media (max-width: 720px) { .y-filterbar > .y-select, .y-filterbar > .y-search { width: 100%; flex: 1 1 100%; max-width: none; } }
+@media (max-width: 720px) { .y-filterbar > .y-select, .y-filterbar > .y-date, .y-filterbar > .y-search { width: 100%; flex: 1 1 100%; max-width: none; } }
 /* таблица: ручка ширины колонки — у правого края заголовка, видна при наведении; ячейки в одну строку с многоточием */
 .y-table__resize { cursor: col-resize; position: absolute; top: 0; right: -3px; width: 7px; height: 100%; z-index: 1; }
 .y-table__resize:hover, .y-table__resize:active { background: linear-gradient(var(--y-color-accent), var(--y-color-accent)) center / 2px 100% no-repeat; }
