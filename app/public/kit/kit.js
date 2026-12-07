@@ -58,7 +58,7 @@
   document.addEventListener('pointerdown', (e) => { if (open && !open.pop.contains(e.target) && !open.anchor.contains(e.target)) closePop(); }, true);
   addEventListener('resize', closePop);
   document.addEventListener('scroll', (e) => { if (open && !open.pop.contains(e.target)) place(open.pop, open.anchor); }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { const a = open.anchor; closePop(); a.focus(); e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { const a = open.anchor; closePop(); a.focus({ preventScroll: true }); e.stopPropagation(); e.preventDefault(); } }, true);
 
   // ── список вариантов с клавиатурой ───────────────────────────────────────
   function listbox({ items, selected, multiple, search, onPick, role = 'listbox', raw = false }) {
@@ -109,7 +109,7 @@
     const si = items.findIndex((it) => selected.includes(it.value));
     render();
     if (si >= 0) { const os = opts(); const k = os.findIndex((o) => o.dataset.value === items[si].value); if (k >= 0) setAct(k); }
-    box.focusFirst = () => (input || box).focus();
+    box.focusFirst = () => (input || box).focus({ preventScroll: true });
     box.tabIndex = -1;
     box.rerender = render;
     box.setSelected = (s) => { selected = s; render(); };
@@ -163,7 +163,7 @@
       const box = listbox({ items: all, selected: chosen(), multiple, search: multiple || all.filter((x) => !x.sep && !x.group).length > 7,
         onPick: (item) => {
           if (multiple) { const o = [...sel.options].find((x) => x.value === item.value); o.selected = !o.selected; fire(sel, 'input'); fire(sel, 'change'); box.setSelected(chosen()); place(box, btn, { width: 'anchor' }); }
-          else { setVal(sel, item.value); fire(sel, 'input'); fire(sel, 'change'); closePop(); btn.focus(); }
+          else { setVal(sel, item.value); fire(sel, 'input'); fire(sel, 'change'); closePop(); btn.focus({ preventScroll: true }); }
         } });
       showPop(box, btn, null, { width: 'anchor' });
       box.focusFirst();
@@ -241,10 +241,10 @@
       e.preventDefault();
       const d = parseD(b.dataset.d); focusDay = new Date(d.getFullYear(), d.getMonth(), d.getDate() + step);
       if (focusDay.getMonth() !== view.getMonth()) view = new Date(focusDay.getFullYear(), focusDay.getMonth(), 1);
-      render(); wrap.querySelector(`[data-d="${isoD(focusDay)}"]`)?.focus();
+      render(); wrap.querySelector(`[data-d="${isoD(focusDay)}"]`)?.focus({ preventScroll: true });
     });
     render();
-    wrap.focusFirst = () => (wrap.querySelector('.y-calendar__grid [tabindex="0"]') || wrap.querySelector('.y-calendar__type input') || wrap).focus();
+    wrap.focusFirst = () => (wrap.querySelector('.y-calendar__grid [tabindex="0"]') || wrap.querySelector('.y-calendar__type input') || wrap).focus({ preventScroll: true });
     return wrap;
   }
   function timelist({ value, step, onPick }) {
@@ -257,7 +257,7 @@
       b.addEventListener('click', () => onPick(v));
       box.appendChild(b);
     }
-    box.focusFirst = () => { const s = box.querySelector('[aria-selected]') || box.querySelector(`button:nth-child(${Math.round(9 * 60 / st) + 1})`); s?.scrollIntoView({ block: 'center' }); (s || box.firstChild).focus(); };
+    box.focusFirst = () => { const s = box.querySelector('[aria-selected]') || box.querySelector(`button:nth-child(${Math.round(9 * 60 / st) + 1})`); s?.scrollIntoView({ block: 'center' }); (s || box.firstChild).focus({ preventScroll: true }); };
     return box;
   }
   function upgradeDate(inp) {
@@ -282,7 +282,7 @@
     btn.addEventListener('click', () => {
       if (open && open.anchor === btn) { closePop(); return; }
       const pop = el('div', 'y-listbox'); pop.style.padding = '0'; pop.style.maxHeight = 'none';
-      const set = (v) => { setVal(inp, v); fire(inp, 'input'); fire(inp, 'change'); closePop(); btn.focus(); };
+      const set = (v) => { setVal(inp, v); fire(inp, 'input'); fire(inp, 'change'); closePop(); btn.focus({ preventScroll: true }); };
       const inner = kind === 'time'
         ? timelist({ value: inp.value.slice(0, 5), step: inp.step, onPick: set })
         : calendar({ value: parseD(inp.value), min: inp.min?.slice(0, 10), max: inp.max?.slice(0, 10), withTime: kind === 'datetime-local', time: inp.value.slice(11, 16) || '12:00',
@@ -336,12 +336,12 @@
       ownRow.appendChild(ownIn);
       pop.append(grid, ownRow);
       const own = pop.querySelector('input'); const dot = pop.querySelector('.y-colorpick__own .y-color__dot');
-      pop.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { set(b.dataset.c); closePop(); btn.focus(); } });
+      pop.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { set(b.dataset.c); closePop(); btn.focus({ preventScroll: true }); } });
       own.addEventListener('input', () => { const h = hex6(own.value); own.setAttribute('aria-invalid', h ? 'false' : 'true'); if (h) dot.style.background = h; });
-      own.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (set(own.value)) { closePop(); btn.focus(); } } });
+      own.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (set(own.value)) { closePop(); btn.focus({ preventScroll: true }); } } });
       own.addEventListener('change', () => { set(own.value); });
       showPop(pop, btn);
-      (pop.querySelector('.is-on') || pop.querySelector('[data-c]'))?.focus();
+      (pop.querySelector('.is-on') || pop.querySelector('[data-c]'))?.focus({ preventScroll: true });
     });
   }
 
@@ -387,7 +387,7 @@
     const items = [...src.children].map((n) => (n.matches('.y-listbox__sep, hr') ? { sep: true } : n.matches('.y-listbox__group') ? { group: n.textContent }
       : { value: n.dataset.value || n.textContent.trim(), label: n.textContent.trim(), hint: n.dataset.hint, danger: n.classList.contains('y-option--danger'), icon: n.querySelector('svg')?.outerHTML || '', disabled: n.hasAttribute('aria-disabled') }));
     // Длинное меню — с поиском, как список выбора (> 7 пунктов, 07.12.2026).
-    const box = listbox({ items, selected: [], role: 'menu', search: items.filter((it) => !it.sep && !it.group).length > 7, onPick: (it) => { closePop(); b.focus(); b.dispatchEvent(new CustomEvent('y-menu', { bubbles: true, detail: it.value })); } });
+    const box = listbox({ items, selected: [], role: 'menu', search: items.filter((it) => !it.sep && !it.group).length > 7, onPick: (it) => { closePop(); b.focus({ preventScroll: true }); b.dispatchEvent(new CustomEvent('y-menu', { bubbles: true, detail: it.value })); } });
     b.setAttribute('aria-haspopup', 'menu');
     showPop(box, b);
     box.focusFirst();
@@ -397,7 +397,7 @@
   document.addEventListener('keydown', (e) => {
     const tl = e.target.closest?.('[role="tablist"]'); if (!tl || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     const tabs = [...tl.querySelectorAll('[role="tab"]:not([disabled])')]; const i = tabs.indexOf(e.target); if (i < 0) return;
-    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]; n.focus(); n.click();
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]; n.focus({ preventScroll: true }); n.click();
   });
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[role="tab"]'); if (!t || t.hasAttribute('data-y-manual')) return;
@@ -421,7 +421,7 @@
     end.appendChild(x); g.appendChild(end);
     const sync = () => (end.hidden = !inp.value); sync();
     inp.addEventListener('input', sync);
-    x.addEventListener('click', () => { setVal(inp, ''); fire(inp, 'input'); fire(inp, 'change'); inp.focus(); });
+    x.addEventListener('click', () => { setVal(inp, ''); fire(inp, 'input'); fire(inp, 'change'); inp.focus({ preventScroll: true }); });
   }
 
   // ── ползунок ─────────────────────────────────────────────────────────
@@ -441,7 +441,7 @@
     const c = e.target.closest?.('.y-board__card'); if (!c || !e.altKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault();
     const cols = [...c.closest('.y-board').querySelectorAll('.y-board__list')]; const i = cols.indexOf(c.parentElement);
-    const n = cols[i + (e.key === 'ArrowRight' ? 1 : -1)]; if (!n) return; n.prepend(c); c.focus(); moved(c, n);
+    const n = cols[i + (e.key === 'ArrowRight' ? 1 : -1)]; if (!n) return; n.prepend(c); c.focus({ preventScroll: true }); moved(c, n);
   });
   function moved(card, list) { card.dispatchEvent(new CustomEvent('y-move', { bubbles: true, detail: { card: card.dataset.id, column: list.dataset.column } })); }
 
