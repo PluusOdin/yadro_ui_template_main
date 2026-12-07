@@ -641,3 +641,61 @@
 .y-colorpick__sw.is-on { box-shadow: 0 0 0 2px var(--y-color-bg-overlay), 0 0 0 4px var(--y-color-focus); }
 .y-colorpick__own { display: flex; align-items: center; gap: var(--y-space-200); }
 .y-colorpick__own .y-input { width: 110px; font-family: var(--y-font-mono, monospace); }
+/* Открытый список и окно выбора получают фокус, чтобы работали стрелки; рамку фокуса им не рисуем — видна подсветка
+   строки (07.12.2026: общая рамка фокуса страницы обводила весь список). */
+.y-listbox:focus, .y-listbox:focus-visible, .y-popover:focus, .y-popover:focus-visible { outline: none; }
+
+/* Несколько из списка (07.12.2026): у каждой строки — галочка кита, выбранные отмечены; поиск — всегда. */
+.y-listbox--multi .y-option::before { content: ""; flex: none; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--y-color-border-strong); background: var(--y-color-bg-surface); box-sizing: border-box; }
+.y-listbox--multi .y-option[aria-selected="true"]::before { border-color: var(--y-color-accent); background: var(--y-color-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/11px no-repeat; }
+.y-listbox--multi .y-option[aria-selected="true"]::after { content: none; }
+
+/* Календарь (07.12.2026): поле ввода даты, заголовок-кнопка (годы, месяцы), сетка 4×3 для лет и месяцев. */
+.y-calendar__type { margin-bottom: var(--y-space-200); }
+.y-calendar__type .y-input { width: 100%; }
+.y-calendar__title { border: 0; background: none; font: inherit; font-weight: var(--y-font-weight-semibold); color: var(--y-color-text); padding: 4px 10px; border-radius: var(--y-radius-sm); cursor: pointer; }
+.y-calendar__title:hover { background: var(--y-color-bg-hover); }
+.y-calendar__cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px 0; }
+.y-calendar__cell { border: 0; background: none; font: inherit; color: var(--y-color-text); height: 40px; border-radius: var(--y-radius-sm); cursor: pointer; }
+.y-calendar__cell:hover { background: var(--y-color-bg-hover); }
+.y-calendar__cell[data-today] { color: var(--y-color-accent); font-weight: var(--y-font-weight-semibold); }
+.y-calendar__cell[aria-selected="true"] { background: var(--y-color-accent); color: var(--y-color-accent-on); }
+.y-calendar__time { width: 80px; }
+
+/* Список с колонками (07.12.2026): строки-ссылки или строки с действиями, у которых несколько сведений — колонки одной
+   ширины во всех строках, всё по левому краю. Ширины колонок — --y-list-cols. На телефоне — первая колонка, вторая и последняя. */
+.y-list--cols > .y-list__item, .y-list--cols > details > .y-list__item { display: grid; grid-template-columns: var(--y-list-cols, minmax(180px, 2fr) minmax(0, 2fr) minmax(0, 1.5fr) 80px 20px); justify-items: start; }
+.y-list--cols > .y-list__item > *, .y-list--cols > details > .y-list__item > * { min-width: 0; max-width: 100%; }
+/* строка с раскрытием: <details><summary class="y-list__item">…</summary>…</details> внутри y-list */
+.y-list > details + details, .y-list > details + .y-list__item, .y-list > .y-list__item + details { border-top: 1px solid var(--y-color-border); }
+.y-list > details > summary { list-style: none; cursor: pointer; }
+.y-list > details > summary::-webkit-details-marker { display: none; }
+.y-list > details > summary:hover { background: var(--y-color-bg-hover); }
+@media (max-width: 760px) {
+  .y-list--cols > .y-list__item, .y-list--cols > details > .y-list__item { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .y-list--cols > .y-list__item > :nth-child(n+3):not(:last-child), .y-list--cols > details > .y-list__item > :nth-child(n+3):not(:last-child) { display: none; }
+}
+/* сегменты как переключатель одного из (role="radio"): выбранный — [aria-checked="true"] */
+.y-segmented__item[aria-checked="true"] { background: var(--y-color-bg-canvas); color: var(--y-color-text); box-shadow: var(--y-shadow-ring); font-weight: var(--y-font-weight-medium); }
+.y-segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+/* фильтры в полосе — узкие списки, поиск — узкое поле; на телефоне — во всю ширину */
+.y-filterbar > .y-select { width: 180px; flex: none; }
+.y-filterbar > .y-search { flex: 0 1 240px; }
+@media (max-width: 720px) { .y-filterbar > .y-select, .y-filterbar > .y-search { width: 100%; flex: 1 1 100%; max-width: none; } }
+/* таблица: ручка ширины колонки — у правого края заголовка, видна при наведении; ячейки в одну строку с многоточием */
+.y-table__resize { cursor: col-resize; position: absolute; top: 0; right: -3px; width: 7px; height: 100%; z-index: 1; }
+.y-table__resize:hover, .y-table__resize:active { background: linear-gradient(var(--y-color-accent), var(--y-color-accent)) center / 2px 100% no-repeat; }
+.y-table--nowrap td { white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+/* уведомления поверх открытого диалога и шторки: контейнер — popover="manual" (верхний слой) */
+.y-toasts[popover] { inset: auto var(--y-space-400) var(--y-space-400) auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; width: auto; height: auto; }
+/* карточка-ссылка: <a class="y-card y-card--interactive"> — текст без цвета ссылки */
+a.y-card { display: block; color: inherit; text-decoration: none; }
+/* простой список с точками (перечень в карточке, план, последствия) */
+.y-bullets { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: var(--y-space-100); }
+/* карточка-кнопка (плитка выбора): <button class="y-card y-card--interactive"> */
+button.y-card { font: inherit; color: inherit; text-align: left; width: 100%; padding: 0; }
+/* элементы-ссылки (<a class="y-chip|y-segmented__item|y-tab">) — без подчёркивания; иконки в сегментах — малые */
+a.y-chip, a.y-segmented__item, a.y-tab { text-decoration: none; color: inherit; }
+a.y-segmented__item, a.y-tab { color: var(--y-color-text-muted); }
+a.y-segmented__item[aria-selected="true"], a.y-segmented__item[aria-pressed="true"], a.y-tab[aria-selected="true"] { color: var(--y-color-text); }
+.y-segmented__item svg, .y-tab svg { width: var(--y-size-icon-sm); height: var(--y-size-icon-sm); flex: none; }

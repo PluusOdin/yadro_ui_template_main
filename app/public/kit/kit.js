@@ -1,7 +1,8 @@
 // Кит Ядра, версия 2 — поведение элементов (проба 05.12.2026). Без зависимостей, ~ES2020.
 // Подключение: тег script с src="kit.js" и defer. Само находит элементы и следит за новыми (MutationObserver).
 // Что делает:
-//   select.y-select            → свой список вместо системного окна (с поиском, если вариантов > 7; multiple — чипы)
+//   select.y-select            → свой список вместо системного окна (с поиском, если вариантов > 7; multiple — чипы в поле,
+//                                галочка у каждой строки и поиск всегда; data-compact — одной строкой: значение или «Подпись: N»)
 //   input.y-input[type=date|time|datetime-local] → свой календарь и выбор времени
 //   input.y-input[list]        → поиск с подсказками из <datalist>
 //   input.y-input[type=color]  → кружок с цветом: палитра кита (--y-color-data-1…8) и свой цвет #rrggbb
@@ -55,11 +56,12 @@
   document.addEventListener('pointerdown', (e) => { if (open && !open.pop.contains(e.target) && !open.anchor.contains(e.target)) closePop(); }, true);
   addEventListener('resize', closePop);
   document.addEventListener('scroll', (e) => { if (open && !open.pop.contains(e.target)) place(open.pop, open.anchor); }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { const a = open.anchor; closePop(); a.focus(); e.stopPropagation(); } }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { const a = open.anchor; closePop(); a.focus(); e.stopPropagation(); e.preventDefault(); } }, true);
 
   // ── список вариантов с клавиатурой ───────────────────────────────────────
   function listbox({ items, selected, multiple, search, onPick, role = 'listbox' }) {
-    const box = el('div', 'y-listbox'); box.setAttribute('role', role);
+    const box = el('div', `y-listbox${multiple ? ' y-listbox--multi' : ''}`); box.setAttribute('role', role);
+    if (multiple) box.setAttribute('aria-multiselectable', 'true');
     let q = '';
     let act = -1;
     let input = null;
@@ -81,7 +83,10 @@
         o.addEventListener('click', () => { if (!it.disabled) onPick(it, o); });
         list.appendChild(o);
       });
-      setAct(Math.max(0, act));
+      // Подсветка строки — только у выбранного (одиночный выбор) или после стрелок: иначе первая строка выглядит
+      // выбранной (07.12.2026). Стрелка вниз из «ничего» — к первой строке.
+      if (act >= 0) setAct(act);
+      else if (!multiple) { const i = opts().findIndex((o) => o.getAttribute('aria-selected') === 'true'); if (i >= 0) setAct(i); }
     }
     const opts = () => [...list.querySelectorAll('.y-option:not([aria-disabled])')];
     function setAct(i) {
@@ -91,8 +96,8 @@
       os[act].scrollIntoView({ block: 'nearest' });
     }
     function key(e) {
-      if (e.key === 'ArrowDown') { e.preventDefault(); setAct(act + 1); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(act - 1); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); setAct(act < 0 ? 0 : act + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(act < 0 ? -1 : act - 1); }
       else if (e.key === 'Enter') { e.preventDefault(); opts()[act]?.click(); }
       else if (e.key === 'Home') { e.preventDefault(); setAct(0); }
       else if (e.key === 'End') { e.preventDefault(); setAct(-1); }
@@ -134,7 +139,10 @@
     function paint() {
       btn.disabled = sel.disabled;
       const sv = [...sel.selectedOptions].filter((o) => o.value !== '' || o.textContent.trim());
-      if (multiple) {
+      // Компактно (data-compact, фильтры): одна строка — значение или «Подпись: N»; иначе — теги.
+      if (multiple && 'compact' in sel.dataset) {
+        btn.innerHTML = sv.length ? `<span class="y-select__value">${esc(sv.length > 1 ? `${sel.dataset.placeholder || 'Выбрано'}: ${sv.length}` : sv[0].textContent)}</span>` : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
+      } else if (multiple) {
         btn.innerHTML = sv.length ? sv.map((o, i) => `<span class="y-tag" data-c="${(i % 8) + 1}">${esc(o.textContent)}</span>`).join('') : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
       } else {
         const o = sv[0];
@@ -150,7 +158,7 @@
     function toggle() {
       if (open && open.anchor === btn) { closePop(); return; }
       const all = items();
-      const box = listbox({ items: all, selected: chosen(), multiple, search: all.filter((x) => !x.sep && !x.group).length > 7,
+      const box = listbox({ items: all, selected: chosen(), multiple, search: multiple || all.filter((x) => !x.sep && !x.group).length > 7,
         onPick: (item) => {
           if (multiple) { const o = [...sel.options].find((x) => x.value === item.value); o.selected = !o.selected; fire(sel, 'input'); fire(sel, 'change'); box.setSelected(chosen()); place(box, btn, { width: 'anchor' }); }
           else { setVal(sel, item.value); fire(sel, 'input'); fire(sel, 'change'); closePop(); btn.focus(); }
@@ -163,32 +171,63 @@
   }
 
   // ── дата и время ─────────────────────────────────────────────────────────
+  // Календарь (07.12.2026): ввод даты руками «дд.мм.гггг», переход по годам и месяцам — по заголовку
+  // (дни → годы → месяцы → дни), стрелки ‹ › — месяц, в выборе года — 12 лет, в выборе месяца — год.
   function calendar({ value, min, max, onPick, withTime, time }) {
     const wrap = el('div', 'y-calendar');
     let view = value ? new Date(value.getFullYear(), value.getMonth(), 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let mode = 'days';
     let t = time || '12:00';
     let focusDay = value || new Date();
+    const parseRu = (s) => { const m = /^\s*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})\s*$/.exec(s || ''); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? d : null; };
     function render() {
       const y = view.getFullYear(); const m = view.getMonth();
-      const first = (new Date(y, m, 1).getDay() + 6) % 7;
-      const start = new Date(y, m, 1 - first);
-      const today = isoD(new Date());
-      let h = `<div class="y-calendar__head"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="-1" aria-label="Предыдущий месяц">‹</button>
-        <div class="y-calendar__title">${MONTHS[m]} ${y}</div><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="1" aria-label="Следующий месяц">›</button></div>
-        <div class="y-calendar__grid" role="grid">${WD.map((w) => `<div class="y-calendar__wd">${w}</div>`).join('')}`;
-      for (let i = 0; i < 42; i++) {
-        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-        const s = isoD(d);
-        const dis = (min && s < min) || (max && s > max);
-        h += `<button type="button" class="y-calendar__day" data-d="${s}"${d.getMonth() !== m ? ' data-out' : ''}${d.getDay() % 6 === 0 ? ' data-weekend' : ''}${s === today ? ' data-today' : ''}${value && s === isoD(value) ? ' aria-selected="true"' : ''}${dis ? ' disabled' : ''} tabindex="${s === isoD(focusDay) ? 0 : -1}">${d.getDate()}</button>`;
+      const y0 = y - (y % 12);
+      const title = mode === 'days' ? `${MONTHS[m]} ${y}` : mode === 'months' ? `${y}` : `${y0} — ${y0 + 11}`;
+      const navLabel = mode === 'days' ? ['Предыдущий месяц', 'Следующий месяц'] : mode === 'months' ? ['Предыдущий год', 'Следующий год'] : ['Раньше', 'Позже'];
+      let h = `<div class="y-calendar__type"><input class="y-input y-input--sm" type="text" inputmode="numeric" placeholder="дд.мм.гггг" aria-label="Дата: ввести руками" value="${value ? ruD(value) : ''}"></div>
+        <div class="y-calendar__head"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="-1" aria-label="${navLabel[0]}">‹</button>
+        <button type="button" class="y-calendar__title" data-up aria-label="${mode === 'days' ? 'Выбрать год и месяц' : mode === 'years' ? 'Год' : 'Выбрать год'}">${title}</button>
+        <button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="1" aria-label="${navLabel[1]}">›</button></div>`;
+      if (mode === 'years') {
+        h += '<div class="y-calendar__cells">';
+        for (let i = 0; i < 12; i++) { const yy = y0 + i; h += `<button type="button" class="y-calendar__cell" data-y="${yy}"${value && yy === value.getFullYear() ? ' aria-selected="true"' : ''}${yy === new Date().getFullYear() ? ' data-today' : ''}>${yy}</button>`; }
+        h += '</div>';
+      } else if (mode === 'months') {
+        h += '<div class="y-calendar__cells">';
+        MONTHS.forEach((name, i) => { h += `<button type="button" class="y-calendar__cell" data-m="${i}"${value && i === value.getMonth() && y === value.getFullYear() ? ' aria-selected="true"' : ''}${i === new Date().getMonth() && y === new Date().getFullYear() ? ' data-today' : ''}>${name.slice(0, 3)}</button>`; });
+        h += '</div>';
+      } else {
+        const first = (new Date(y, m, 1).getDay() + 6) % 7;
+        const start = new Date(y, m, 1 - first);
+        const today = isoD(new Date());
+        h += `<div class="y-calendar__grid" role="grid">${WD.map((w) => `<div class="y-calendar__wd">${w}</div>`).join('')}`;
+        for (let i = 0; i < 42; i++) {
+          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const s = isoD(d);
+          const dis = (min && s < min) || (max && s > max);
+          h += `<button type="button" class="y-calendar__day" data-d="${s}"${d.getMonth() !== m ? ' data-out' : ''}${d.getDay() % 6 === 0 ? ' data-weekend' : ''}${s === today ? ' data-today' : ''}${value && s === isoD(value) ? ' aria-selected="true"' : ''}${dis ? ' disabled' : ''} tabindex="${s === isoD(focusDay) ? 0 : -1}">${d.getDate()}</button>`;
+        }
+        h += '</div>';
       }
-      h += `</div><div class="y-calendar__foot">${withTime ? `<input class="y-input y-input--sm" type="text" inputmode="numeric" value="${t}" aria-label="Время" style="width:80px">` : ''}<span class="y-spacer"></span><button type="button" class="y-btn y-btn--ghost y-btn--sm" data-today>Сегодня</button>${value ? '<button type="button" class="y-btn y-btn--ghost y-btn--sm" data-clear>Очистить</button>' : ''}</div>`;
+      h += `<div class="y-calendar__foot">${withTime ? `<input class="y-input y-input--sm y-calendar__time" type="text" inputmode="numeric" value="${t}" aria-label="Время">` : ''}<span class="y-spacer"></span><button type="button" class="y-btn y-btn--ghost y-btn--sm" data-today>Сегодня</button>${value ? '<button type="button" class="y-btn y-btn--ghost y-btn--sm" data-clear>Очистить</button>' : ''}</div>`;
       wrap.innerHTML = h;
-      const ti = wrap.querySelector('input'); if (ti) ti.addEventListener('change', () => { if (/^\d{1,2}:\d\d$/.test(ti.value)) t = ti.value.padStart(5, '0'); });
+      const ti = wrap.querySelector('.y-calendar__time'); if (ti) ti.addEventListener('change', () => { if (/^\d{1,2}:\d\d$/.test(ti.value)) t = ti.value.padStart(5, '0'); });
+      const typed = wrap.querySelector('.y-calendar__type input');
+      const takeTyped = () => { const d = parseRu(typed.value); if (d) { onPick(d, t); return true; } if (typed.value.trim()) typed.setAttribute('aria-invalid', 'true'); return false; };
+      typed.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); takeTyped(); } });
+      typed.addEventListener('input', () => { typed.removeAttribute('aria-invalid'); const d = parseRu(typed.value); if (d) { view = new Date(d.getFullYear(), d.getMonth(), 1); focusDay = d; } });
     }
     wrap.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.nav) { view = new Date(view.getFullYear(), view.getMonth() + Number(b.dataset.nav), 1); render(); return; }
+      if (b.dataset.nav) {
+        const n = Number(b.dataset.nav);
+        view = mode === 'days' ? new Date(view.getFullYear(), view.getMonth() + n, 1) : new Date(view.getFullYear() + n * (mode === 'years' ? 12 : 1), view.getMonth(), 1);
+        render(); return;
+      }
+      if (b.hasAttribute('data-up')) { mode = mode === 'days' ? 'years' : mode === 'months' ? 'years' : 'years'; render(); return; }
+      if (b.dataset.y) { view = new Date(Number(b.dataset.y), view.getMonth(), 1); mode = 'months'; render(); return; }
+      if (b.dataset.m) { view = new Date(view.getFullYear(), Number(b.dataset.m), 1); mode = 'days'; render(); wrap.focusFirst(); return; }
       if (b.hasAttribute('data-today')) { onPick(new Date(), t); return; }
       if (b.hasAttribute('data-clear')) { onPick(null); return; }
       if (b.dataset.d) onPick(parseD(b.dataset.d), t);
@@ -203,7 +242,7 @@
       render(); wrap.querySelector(`[data-d="${isoD(focusDay)}"]`)?.focus();
     });
     render();
-    wrap.focusFirst = () => (wrap.querySelector('[tabindex="0"]') || wrap).focus();
+    wrap.focusFirst = () => (wrap.querySelector('.y-calendar__grid [tabindex="0"]') || wrap.querySelector('.y-calendar__type input') || wrap).focus();
     return wrap;
   }
   function timelist({ value, step, onPick }) {
@@ -405,7 +444,9 @@
 
   // ── уведомления ────────────────────────────────────────────────────────
   Y.toast = (text, { tone, action, onAction, timeout = 4000 } = {}) => {
-    let host = $('.y-toasts'); if (!host) { host = el('div', 'y-toasts'); host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }
+    let host = $('.y-toasts'); if (!host) { host = el('div', 'y-toasts'); host.setAttribute('aria-live', 'polite'); if ('popover' in host) host.popover = 'manual'; document.body.appendChild(host); }
+    // Поверх открытого диалога (07.12.2026): контейнер — в верхний слой заново при каждом уведомлении.
+    if (host.popover) { try { if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); } catch { /* старый браузер */ } }
     const t = el('div', `y-toast${tone ? ` y-toast--${tone}` : ''}`, `<span>${esc(text)}</span>`);
     if (action) { const b = el('button', 'y-toast__action', esc(action)); b.onclick = () => { onAction && onAction(); t.remove(); }; t.appendChild(b); }
     host.appendChild(t); setTimeout(() => t.remove(), timeout);
