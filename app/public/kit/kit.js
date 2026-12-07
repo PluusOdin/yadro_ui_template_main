@@ -21,6 +21,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Значения в списках и полях выбора — с заглавной буквы (решение владельца 07.12.2026); подсказки поиска — как есть.
+  const cap = (t) => { const x = String(t ?? ''); return x ? x[0].toLocaleUpperCase('ru') + x.slice(1) : x; };
   const fire = (t, type) => t.dispatchEvent(new Event(type, { bubbles: true }));
   // Значение — через родной сеттер: React и подобные следят за .value и иначе не увидят изменения.
   const setVal = (t, v) => { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t), 'value'); d && d.set ? d.set.call(t, v) : (t.value = v); };
@@ -59,7 +61,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { const a = open.anchor; closePop(); a.focus(); e.stopPropagation(); e.preventDefault(); } }, true);
 
   // ── список вариантов с клавиатурой ───────────────────────────────────────
-  function listbox({ items, selected, multiple, search, onPick, role = 'listbox' }) {
+  function listbox({ items, selected, multiple, search, onPick, role = 'listbox', raw = false }) {
     const box = el('div', `y-listbox${multiple ? ' y-listbox--multi' : ''}`); box.setAttribute('role', role);
     if (multiple) box.setAttribute('aria-multiselectable', 'true');
     let q = '';
@@ -75,7 +77,7 @@
       vis.forEach((it) => {
         if (it.sep) { list.appendChild(el('div', 'y-listbox__sep')); return; }
         if (it.group) { list.appendChild(el('div', 'y-listbox__group', esc(it.group))); return; }
-        const o = el('div', `y-option${it.danger ? ' y-option--danger' : ''}`, `${it.icon || ''}<span class="y-ellipsis">${esc(it.label)}</span>${it.hint ? `<span class="y-option__hint">${esc(it.hint)}</span>` : ''}`);
+        const o = el('div', `y-option${it.danger ? ' y-option--danger' : ''}`, `${it.icon || ''}<span class="y-ellipsis">${esc(raw ? it.label : cap(it.label))}</span>${it.hint ? `<span class="y-option__hint">${esc(it.hint)}</span>` : ''}`);
         o.setAttribute('role', role === 'menu' ? 'menuitem' : 'option');
         if (role !== 'menu') o.setAttribute('aria-selected', String(selected.includes(it.value)));
         if (it.disabled) o.setAttribute('aria-disabled', 'true');
@@ -141,13 +143,13 @@
       const sv = [...sel.selectedOptions].filter((o) => o.value !== '' || o.textContent.trim());
       // Компактно (data-compact, фильтры): одна строка — значение или «Подпись: N»; иначе — теги.
       if (multiple && 'compact' in sel.dataset) {
-        btn.innerHTML = sv.length ? `<span class="y-select__value">${esc(sv.length > 1 ? `${sel.dataset.placeholder || 'Выбрано'}: ${sv.length}` : sv[0].textContent)}</span>` : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
+        btn.innerHTML = sv.length ? `<span class="y-select__value">${esc(sv.length > 1 ? `${sel.dataset.placeholder || 'Выбрано'}: ${sv.length}` : cap(sv[0].textContent))}</span>` : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
       } else if (multiple) {
-        btn.innerHTML = sv.length ? sv.map((o, i) => `<span class="y-tag" data-c="${(i % 8) + 1}">${esc(o.textContent)}</span>`).join('') : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
+        btn.innerHTML = sv.length ? sv.map((o, i) => `<span class="y-tag" data-c="${(i % 8) + 1}">${esc(cap(o.textContent))}</span>`).join('') : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
       } else {
         const o = sv[0];
         const ph = !o || (o.value === '' && sel.dataset.placeholder);
-        btn.innerHTML = `<span class="y-select__value"${ph ? ' data-placeholder' : ''}>${esc(ph ? sel.dataset.placeholder || o?.textContent || 'Выберите' : o.textContent)}</span>`;
+        btn.innerHTML = `<span class="y-select__value"${ph ? ' data-placeholder' : ''}>${esc(ph ? sel.dataset.placeholder || o?.textContent || 'Выберите' : cap(o.textContent))}</span>`;
       }
     }
     paint();
@@ -353,7 +355,7 @@
     function show() {
       const q = inp.value.trim().toLowerCase();
       const items = all().filter((x) => !q || x.label.toLowerCase().includes(q)).slice(0, 50);
-      box = listbox({ items, selected: [inp.value], search: false, onPick: (it) => { setVal(inp, it.value); fire(inp, 'input'); fire(inp, 'change'); closePop(); } });
+      box = listbox({ items, selected: [inp.value], search: false, raw: true, onPick: (it) => { setVal(inp, it.value); fire(inp, 'input'); fire(inp, 'change'); closePop(); } });
       showPop(box, inp, () => (box = null), { width: 'anchor' });
     }
     inp.addEventListener('input', show);
