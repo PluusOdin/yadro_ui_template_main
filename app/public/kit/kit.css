@@ -92,7 +92,7 @@
 .y-btn-group > .y-btn:last-child { border-radius: 0 var(--y-radius-md) var(--y-radius-md) 0; }
 
 /* сегменты: выбор одного из 2–5 видов (Меню | Чаты, День | Неделя) */
-.y-segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--y-color-bg-sunken); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); }
+.y-segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--y-color-segment-track, var(--y-color-bg-sunken)); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); }
 .y-segmented__item { appearance: none; border: 0; background: none; border-radius: var(--y-radius-md); padding: 0 var(--y-space-300); height: calc(var(--y-size-control-md) - 8px);
   font: inherit; font-size: var(--y-font-size-md); color: var(--y-color-text-muted); cursor: pointer; display: inline-flex; align-items: center; gap: var(--y-space-150); white-space: nowrap; }
 .y-segmented__item:hover { color: var(--y-color-text); }
