@@ -46,6 +46,8 @@
   --y-color-bg-hover: var(--y-p-gray-100);
   --y-color-bg-pressed: var(--y-p-gray-200);
   --y-color-bg-selected: var(--y-p-blue-50);
+  /* включённый пункт переключателя (y-segmented) — заметно светлее дорожки (07.12.2026) */
+  --y-color-segment-on: var(--y-p-gray-0);
   --y-color-bg-disabled: var(--y-p-gray-100);
   --y-color-bg-inverse: var(--y-p-gray-900);
   --y-color-scrim: rgba(255, 255, 255, .6);
@@ -95,6 +97,7 @@
   --y-color-bg-hover: var(--y-p-ink-700);
   --y-color-bg-pressed: var(--y-p-ink-600);
   --y-color-bg-selected: var(--y-p-blue-900);
+  --y-color-segment-on: var(--y-p-ink-700);
   --y-color-bg-disabled: var(--y-p-ink-750);
   --y-color-bg-inverse: var(--y-p-ink-100);
   --y-color-scrim: rgba(0, 0, 0, .5);
