@@ -307,7 +307,8 @@
 /* таблица данных */
 .y-table-wrap { overflow: auto; border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); background: var(--y-color-bg-surface); }
 .y-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--y-font-size-base); }
-.y-table th { position: sticky; top: 0; z-index: 1; background: var(--y-color-bg-sunken); height: var(--y-size-row-head); padding: 0 var(--y-space-300); text-align: left;
+/* шапка таблицы — цвета самой таблицы, как в таблицах «Плюс один» (07.12.2026) */
+.y-table th { position: sticky; top: 0; z-index: 1; background: var(--y-color-bg-surface); height: var(--y-size-row-head); padding: 0 var(--y-space-300); text-align: left;
   font-size: var(--y-font-size-sm); color: var(--y-color-text-muted); font-weight: var(--y-font-weight-medium); border-bottom: 1px solid var(--y-color-border); white-space: nowrap; }
 .y-table td { height: var(--y-size-row); padding: 0 var(--y-space-300); border-bottom: 1px solid var(--y-color-border); }
 .y-table tbody tr:last-child td { border-bottom: 0; }
