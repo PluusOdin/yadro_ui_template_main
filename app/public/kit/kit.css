@@ -581,7 +581,8 @@
 
 /* ════ 8. Всплывающее ═══════════════════════════════════════════════════════ */
 /* диалог: <dialog class="y-dialog"> */
-.y-dialog { border: 0; padding: 0; border-radius: var(--y-radius-xl); background: var(--y-color-bg-overlay); color: var(--y-color-text); box-shadow: var(--y-shadow-lg);
+/* окно — как диалоги «Плюс один» (07.12.2026): фон страницы и тонкая рамка, без светлой заливки */
+.y-dialog { border: 1px solid var(--y-color-border); padding: 0; border-radius: var(--y-radius-xl); background: var(--y-color-bg-canvas); color: var(--y-color-text); box-shadow: var(--y-shadow-lg);
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }
 /* ::backdrop не наследует переменные страницы в Safari и части браузеров — цвета затемнения прямо здесь, и размытие
    с префиксом для Safari (07.12.2026: у владельца на Mac не было ни затемнения, ни размытия). */
