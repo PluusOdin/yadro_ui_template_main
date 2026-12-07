@@ -592,15 +592,17 @@
 .y-dialog--lg { width: min(760px, calc(100vw - 32px)); }
 
 /* шторка (боковая панель справа): <dialog class="y-drawer"> */
-.y-drawer { border: 0; padding: 0; margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(440px, 100vw); background: var(--y-color-bg-overlay); color: var(--y-color-text);
-  box-shadow: var(--y-shadow-lg); border-left: 1px solid var(--y-color-border); }
-.y-drawer::backdrop { background: var(--y-color-scrim); }
+/* боковая панель — как карточка записи в «Плюс один» (07.12.2026): фон страницы, скругление слева, размытие позади */
+.y-drawer { border: 0; padding: 0; margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(440px, 100vw); background: var(--y-color-bg-canvas); color: var(--y-color-text);
+  box-shadow: var(--y-shadow-lg); border-left: 1px solid var(--y-color-border); border-radius: 16px 0 0 16px; }
+.y-drawer::backdrop { background: var(--y-color-scrim); backdrop-filter: blur(3px); }
 .y-drawer[open] { display: flex; flex-direction: column; animation: y-slide var(--y-motion-slow) var(--y-motion-ease); }
 .y-drawer__head { display: flex; align-items: center; gap: var(--y-space-200); padding: 0 var(--y-space-400) 0 var(--y-space-500); min-height: 64px; border-bottom: 1px solid var(--y-color-border); }
 .y-drawer__title { font-size: var(--y-font-size-lg); font-weight: var(--y-font-weight-semibold); margin: 0; flex: 1; }
 .y-drawer__body { flex: 1; overflow: auto; padding: var(--y-space-500); display: flex; flex-direction: column; gap: var(--y-space-400); }
 .y-drawer__foot { display: flex; gap: var(--y-space-200); justify-content: flex-end; padding: var(--y-space-300) var(--y-space-500); border-top: 1px solid var(--y-color-border); }
 .y-drawer--wide { width: min(720px, 100vw); }
+@media (max-width: 760px) { .y-drawer { border-radius: 0; } }
 
 /* всплывающее окно у элемента и подсказка */
 .y-popover { position: fixed; z-index: var(--y-z-dropdown); background: var(--y-color-bg-overlay); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg);
