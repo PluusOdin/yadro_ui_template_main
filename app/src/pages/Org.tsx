@@ -11,12 +11,15 @@ import { useApp } from '../state.tsx';
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []);
+const fieldSet = (o: { fields: { id: string; deleted?: boolean }[] } | undefined) => (o ? new Set(o.fields.filter((f) => !f.deleted).map((f) => f.id)) : undefined);
 const initials = (name: string) => {
   const w = name.split(/\s+/).filter(Boolean);
   return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? '')).toUpperCase();
 };
 
-async function all(object: string, fields: string[]): Promise<RecordOut[]> {
+/** Только поля, которые есть в модели: каталог ядра меняется (e-mail и телефон сотрудника — «Каналы связи», 07.12.2026). */
+async function all(object: string, want: string[], has?: Set<string>): Promise<RecordOut[]> {
+  const fields = has ? want.filter((f) => has.has(f)) : want;
   const out: RecordOut[] = [];
   let after: string | null = null;
   for (let i = 0; i < 20; i++) {
@@ -35,8 +38,8 @@ function useOrg() {
   const [err, setErr] = useState<string | null>(null);
   const load = () => {
     Promise.all([
-      all('employee', ['full_name', 'position', 'departments', 'email', 'phone', 'active']),
-      all('department', ['title', 'parent', 'head', 'description']).catch(() => [] as RecordOut[]),
+      all('employee', ['full_name', 'position', 'departments', 'email', 'phone', 'active'], fieldSet(app.object('employee'))),
+      all('department', ['title', 'parent', 'head', 'description'], fieldSet(app.object('department'))).catch(() => [] as RecordOut[]),
     ]).then(([e, d]) => { setEmps(e); setDeps(d); setErr(null); }, (e: unknown) => { setErr(e instanceof Error ? e.message : String(e)); app.fail(e); });
   };
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -70,7 +73,7 @@ export function Employees() {
     <Layout crumbs={[{ title: 'Сотрудники' }]} actions={canCreate && <button className="btn pri" onClick={() => setQuery({ rec: 'new' })}><UserPlus /><span className="bt">Сотрудник</span></button>}>
       <div className="org">
         <div className="filters">
-          <input type="search" placeholder="Поиск: имя, должность, подразделение, e-mail" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск сотрудников" />
+          <input type="search" placeholder={`Поиск: имя, должность, подразделение${app.object('employee')?.fields.some((f) => f.id === 'email') ? ', e-mail' : ''}`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск сотрудников" />
           <select className="y-select" value={dep} onChange={(e) => setDep(e.target.value)} aria-label="Подразделение">
             <option value="">Все подразделения</option>
             {deps.map((d) => <option key={d.id} value={d.id}>{str(d.values.title)}</option>)}
