@@ -156,7 +156,7 @@
 .y-listbox__empty { padding: var(--y-space-300); color: var(--y-color-text-muted); text-align: center; font-size: var(--y-font-size-md); }
 
 /* флажок и радиокнопка — свой вид */
-.y-check, .y-radio { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--y-color-border-strong);
+.y-check, .y-radio { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; padding: 0; min-height: 0; border: 1.5px solid var(--y-color-border-strong);
   background: var(--y-color-bg-canvas); display: inline-grid; place-content: center; cursor: pointer; vertical-align: -4px;
   transition: background var(--y-motion-fast), border-color var(--y-motion-fast); }
 .y-check { border-radius: 5px; }
@@ -172,7 +172,7 @@
 .y-choice { display: inline-flex; align-items: flex-start; gap: var(--y-space-200); cursor: pointer; font-size: var(--y-font-size-base); line-height: 1.35; }
 .y-choice__hint { display: block; color: var(--y-color-text-muted); font-size: var(--y-font-size-sm); }
 /* переключатель */
-.y-switch { appearance: none; -webkit-appearance: none; flex: none; width: 34px; height: 20px; margin: 0; border-radius: var(--y-radius-pill); background: var(--y-color-border-strong);
+.y-switch { appearance: none; -webkit-appearance: none; flex: none; width: 34px; height: 20px; margin: 0; padding: 0; min-height: 0; border-radius: var(--y-radius-pill); background: var(--y-color-border-strong);
   position: relative; cursor: pointer; transition: background var(--y-motion-base); vertical-align: -5px; }
 .y-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
   transition: transform var(--y-motion-base) var(--y-motion-ease); }
@@ -629,3 +629,15 @@
 
 /* только для экранных дикторов */
 .y-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Цвет (кит 2, 07.12.2026): кружок с цветом вместо системного окна; палитра кита и свой цвет. */
+.y-color { width: auto; min-width: var(--y-size-control-md); padding: 0 var(--y-space-200); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.y-color__dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); flex: none; }
+.y-colorpick { padding: var(--y-space-300); display: flex; flex-direction: column; gap: var(--y-space-300); }
+.y-colorpick__grid { display: grid; grid-template-columns: repeat(4, 28px); gap: var(--y-space-200); }
+.y-colorpick__sw { width: 28px; height: 28px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.y-colorpick__sw:hover { transform: scale(1.08); }
+.y-colorpick__sw:focus-visible { outline: 2px solid var(--y-color-focus); outline-offset: 2px; }
+.y-colorpick__sw.is-on { box-shadow: 0 0 0 2px var(--y-color-bg-overlay), 0 0 0 4px var(--y-color-focus); }
+.y-colorpick__own { display: flex; align-items: center; gap: var(--y-space-200); }
+.y-colorpick__own .y-input { width: 110px; font-family: var(--y-font-mono, monospace); }

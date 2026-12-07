@@ -4,6 +4,7 @@
 //   select.y-select            → свой список вместо системного окна (с поиском, если вариантов > 7; multiple — чипы)
 //   input.y-input[type=date|time|datetime-local] → свой календарь и выбор времени
 //   input.y-input[list]        → поиск с подсказками из <datalist>
+//   input.y-input[type=color]  → кружок с цветом: палитра кита (--y-color-data-1…8) и свой цвет #rrggbb
 //   [data-y-tip="текст"]       → подсказка при наведении и фокусе
 //   [data-y-menu="#id"]        → меню действий из <template id> со строками y-option
 //   .y-search input            → крестик «очистить»
@@ -251,6 +252,58 @@
     });
   }
 
+  // ── цвет: input.y-input[type=color] → кружок с цветом, палитра кита и свой цвет ─────────
+  const hex6 = (c) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '').trim()); if (m) return `#${m[1].toLowerCase()}`;
+    const r = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(String(c || '')); return r ? `#${[r[1], r[2], r[3]].map((x) => pad16(+x)).join('')}` : null;
+  };
+  const pad16 = (n) => n.toString(16).padStart(2, '0');
+  // Цвета палитры кита (--y-color-data-1…8) в текущей теме — как готовые #rrggbb.
+  function palette() {
+    const probe = el('span'); probe.style.display = 'none'; document.body.appendChild(probe);
+    const out = [];
+    for (let i = 1; i <= 8; i++) { probe.style.color = `var(--y-color-data-${i})`; const h = hex6(getComputedStyle(probe).color); if (h && !out.includes(h)) out.push(h); }
+    probe.remove();
+    return out;
+  }
+  function upgradeColor(inp) {
+    if (inp.dataset.yUp) return; inp.dataset.yUp = '1';
+    const btn = el('button', `y-input y-color${inp.classList.contains('y-input--sm') ? ' y-input--sm' : ''}`);
+    btn.type = 'button'; btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
+    for (const a of ['aria-label', 'title']) if (inp.hasAttribute(a)) btn.setAttribute(a, inp.getAttribute(a));
+    if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', 'Цвет');
+    if (inp.id) { btn.id = `${inp.id}__btn`; document.querySelectorAll(`label[for="${inp.id}"]`).forEach((l) => (l.htmlFor = btn.id)); }
+    inp.hidden = true; inp.tabIndex = -1; inp.after(btn); inp._yBtn = btn;
+    // Цвет — через CSSOM (style.background), а не атрибут style: строгая CSP страницы его не пропустит.
+    const dotOf = (c) => { const i = el('i', 'y-color__dot'); i.style.background = hex6(c) || 'transparent'; return i; };
+    const paint = () => { btn.replaceChildren(dotOf(inp.value)); btn.disabled = inp.disabled; };
+    paint();
+    inp._ySync = () => { const sig = inp.value + (inp.disabled ? '!' : ''); if (sig !== inp._ySig) { inp._ySig = sig; paint(); } };
+    inp._ySync(); inp.addEventListener('change', paint); inp.addEventListener('input', paint);
+    btn.addEventListener('click', () => {
+      if (open && open.anchor === btn) { closePop(); return; }
+      const set = (v) => { const h = hex6(v); if (!h) return false; setVal(inp, h); fire(inp, 'input'); fire(inp, 'change'); return true; };
+      const pop = el('div', 'y-popover y-colorpick');
+      pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Выбор цвета');
+      const cur = hex6(inp.value);
+      const grid = el('div', 'y-colorpick__grid');
+      for (const c of palette()) {
+        const sw = el('button', `y-colorpick__sw${c === cur ? ' is-on' : ''}`); sw.type = 'button'; sw.dataset.c = c; sw.setAttribute('aria-label', c); sw.style.background = c; grid.appendChild(sw);
+      }
+      const ownRow = el('label', 'y-colorpick__own'); ownRow.appendChild(dotOf(inp.value));
+      const ownIn = el('input', 'y-input y-input--sm'); ownIn.value = cur || ''; ownIn.maxLength = 7; ownIn.spellcheck = false; ownIn.placeholder = '#rrggbb'; ownIn.setAttribute('aria-label', 'Свой цвет, #rrggbb');
+      ownRow.appendChild(ownIn);
+      pop.append(grid, ownRow);
+      const own = pop.querySelector('input'); const dot = pop.querySelector('.y-colorpick__own .y-color__dot');
+      pop.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { set(b.dataset.c); closePop(); btn.focus(); } });
+      own.addEventListener('input', () => { const h = hex6(own.value); own.setAttribute('aria-invalid', h ? 'false' : 'true'); if (h) dot.style.background = h; });
+      own.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (set(own.value)) { closePop(); btn.focus(); } } });
+      own.addEventListener('change', () => { set(own.value); });
+      showPop(pop, btn);
+      (pop.querySelector('.is-on') || pop.querySelector('[data-c]'))?.focus();
+    });
+  }
+
   // ── поиск с подсказками: input.y-input[list] ─────────────────────────────
   function upgradeCombo(inp) {
     if (inp.dataset.yUp) return; inp.dataset.yUp = '1';
@@ -414,6 +467,7 @@
     root.querySelectorAll('select.y-select').forEach(upgradeSelect);
     root.querySelectorAll('input.y-input[type="date"], input.y-input[type="time"], input.y-input[type="datetime-local"]').forEach(upgradeDate);
     root.querySelectorAll('input.y-input[list]').forEach(upgradeCombo);
+    root.querySelectorAll('input.y-input[type="color"]').forEach(upgradeColor);
     root.querySelectorAll('.y-search').forEach(upgradeSearch);
     root.querySelectorAll('.y-range').forEach(rangeFill);
     root.querySelectorAll('.y-board__card:not([draggable])').forEach((c) => { c.draggable = true; c.tabIndex = 0; });
