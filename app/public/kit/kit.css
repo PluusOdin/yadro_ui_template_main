@@ -640,7 +640,8 @@
 }
 
 /* всплывающее окно у элемента и подсказка */
-.y-popover { position: fixed; z-index: var(--y-z-dropdown); background: var(--y-color-bg-overlay); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg);
+/* всплывающее окно с полями — фон окна кита (bg-canvas, как у y-dialog и полей ввода), а не bg-overlay списков: в тёмной теме поля были «дырами» в сером (09.12.2026) */
+.y-popover { position: fixed; z-index: var(--y-z-dropdown); background: var(--y-color-bg-canvas); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg);
   box-shadow: var(--y-shadow-lg); padding: var(--y-space-300); min-width: 200px; max-width: 360px; animation: y-pop var(--y-motion-fast) var(--y-motion-ease); }
 .y-tooltip { position: fixed; z-index: var(--y-z-tooltip); background: var(--y-color-bg-inverse); color: var(--y-color-text-inverse); font-size: var(--y-font-size-sm);
   padding: 5px 8px; border-radius: var(--y-radius-sm); max-width: 260px; pointer-events: none; box-shadow: var(--y-shadow-md); animation: y-pop var(--y-motion-fast) var(--y-motion-ease); }
@@ -680,7 +681,7 @@
 .y-colorpick__sw { width: 28px; height: 28px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
 .y-colorpick__sw:hover { transform: scale(1.08); }
 .y-colorpick__sw:focus-visible { outline: 2px solid var(--y-color-focus); outline-offset: 2px; }
-.y-colorpick__sw.is-on { box-shadow: 0 0 0 2px var(--y-color-bg-overlay), 0 0 0 4px var(--y-color-focus); }
+.y-colorpick__sw.is-on { box-shadow: 0 0 0 2px var(--y-color-bg-canvas), 0 0 0 4px var(--y-color-focus); }
 .y-colorpick__own { display: flex; align-items: center; gap: var(--y-space-200); }
 .y-colorpick__own .y-input { width: 110px; font-family: var(--y-font-mono, monospace); }
 /* Открытый список и окно выбора получают фокус, чтобы работали стрелки; рамку фокуса им не рисуем — видна подсветка
