@@ -632,7 +632,7 @@
 .y-actionbar .y-input, .y-actionbar .y-date { width: 180px; flex: none; }
 .y-actionbar > .y-choice { align-items: center; margin-left: var(--y-space-200); }
 /* в шторке и на странице — во всю ширину и у нижнего края, даже когда содержимого мало */
-.y-drawer__body > .y-actionbar:last-child { margin: auto calc(-1 * var(--y-space-500)) calc(-1 * var(--y-space-500)); }
+.y-drawer__body > .y-actionbar:last-child { margin: auto calc(-1 * var(--y-space-500)) calc(-1 * var(--y-space-500)); bottom: calc(-1 * var(--y-space-500)); }
 .y-page > .y-actionbar:last-child { margin: auto calc(-1 * var(--y-space-600)) calc(-1 * var(--y-space-600)); }
 @media (max-width: 760px) {
   .y-actionbar { padding: var(--y-space-200) var(--y-space-400); }
