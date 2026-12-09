@@ -10,11 +10,8 @@ import { ChatList, chatsApp } from '../chats/Chats.tsx';
 import { linkProps, navigate, useRoute } from '../router.ts';
 import { logout, useApp } from '../state.tsx';
 import { ScreenIcon } from './icons.tsx';
+import { Ava, useMyPhoto } from './photos.tsx';
 
-const initials = (name: string) => {
-  const w = name.split(/\s+/).filter(Boolean);
-  return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? '')).toUpperCase();
-};
 import { screenPath, screensOf } from './menu.ts';
 
 export interface Crumb { title: string; to?: string }
@@ -27,6 +24,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
   const { me, apps, settings, saveSettings } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
+  const myPhoto = useMyPhoto();
   // Телефон: в «Чатах» без открытого чата список занимает весь экран (как в Telegram), шапки нет — назад из чата
   // ведёт стрелка в самом чате.
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
@@ -95,7 +93,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
         {!chats && (
           <div className="me-row">
             <div className="nav me">
-              <span className="ava">{initials(me.title)}</span><span className="t">{me.title}</span>
+              <Ava name={me.title} photo={myPhoto} /><span className="t">{me.title}</span>
             </div>
             <button className="gear me-gear" title="Выйти" aria-label="Выйти" onClick={logout}><LogOut /></button>
           </div>

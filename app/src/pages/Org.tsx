@@ -7,15 +7,12 @@ import { call, type ListOut, type RecordOut } from '../api/client.ts';
 import { RecordDrawer } from '../record/RecordDrawer.tsx';
 import { useRoute, setQuery } from '../router.ts';
 import { Layout } from '../shell/Layout.tsx';
+import { Ava, photoRef } from '../shell/photos.tsx';
 import { useApp } from '../state.tsx';
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []);
 const fieldSet = (o: { fields: { id: string; deleted?: boolean }[] } | undefined) => (o ? new Set(o.fields.filter((f) => !f.deleted).map((f) => f.id)) : undefined);
-const initials = (name: string) => {
-  const w = name.split(/\s+/).filter(Boolean);
-  return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? '')).toUpperCase();
-};
 
 /** Только поля, которые есть в модели: каталог ядра меняется (e-mail и телефон сотрудника — «Каналы связи», 07.12.2026). */
 async function all(object: string, want: string[], has?: Set<string>): Promise<RecordOut[]> {
@@ -38,7 +35,7 @@ function useOrg() {
   const [err, setErr] = useState<string | null>(null);
   const load = () => {
     Promise.all([
-      all('employee', ['full_name', 'position', 'departments', 'email', 'phone', 'active'], fieldSet(app.object('employee'))),
+      all('employee', ['full_name', 'position', 'departments', 'email', 'phone', 'active', 'photo'], fieldSet(app.object('employee'))),
       all('department', ['title', 'parent', 'head', 'description'], fieldSet(app.object('department'))).catch(() => [] as RecordOut[]),
     ]).then(([e, d]) => { setEmps(e); setDeps(d); setErr(null); }, (e: unknown) => { setErr(e instanceof Error ? e.message : String(e)); app.fail(e); });
   };
@@ -95,7 +92,7 @@ export function Employees() {
                   <tbody>
                     {list.map((e) => (
                       <tr key={e.id} className="click" onClick={() => setQuery({ rec: e.id })}>
-                        <td><span className="who"><span className="ava">{initials(str(e.values.full_name))}</span><span className="t">{str(e.values.full_name) || 'Без имени'}</span></span></td>
+                        <td><span className="who"><Ava name={str(e.values.full_name)} photo={photoRef(e.values.photo)} /><span className="t">{str(e.values.full_name) || 'Без имени'}</span></span></td>
                         <td>{str(e.values.position)}</td>
                         <td><span className="dchips">{ids(e.values.departments).map((d) => depTitle.get(d) ? <span key={d} className="dchip">{depTitle.get(d)}</span> : null)}</span></td>
                         <td className="muted small">{[str(e.values.email), str(e.values.phone)].filter(Boolean).join(' · ')}</td>

@@ -55,7 +55,8 @@
 .org-tbl tr.click:hover td { background: var(--hover-soft); }
 .org-tbl td.chev { width: 24px; color: var(--muted); }
 .org-tbl td.chev svg { width: 16px; height: 16px; }
-.ava { width: 30px; height: 30px; border-radius: 50%; background: var(--hover); color: var(--fg); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none; }
+.ava { width: 30px; height: 30px; border-radius: 50%; background: var(--hover); color: var(--fg); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none; overflow: hidden; }
+.ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .who .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dchips { display: flex; flex-wrap: wrap; gap: 4px; }
