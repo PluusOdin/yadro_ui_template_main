@@ -56,7 +56,9 @@
   function closePop() { if (open) { const o = open; open = null; o.close(); } }
   Y.closePopups = closePop;
   document.addEventListener('pointerdown', (e) => { if (open && !open.pop.contains(e.target) && !open.anchor.contains(e.target)) closePop(); }, true);
-  addEventListener('resize', closePop);
+  // Высоту рамки экрана меняет хозяин (авто-высота, окно Ин-108): при той же ширине список не закрываем, а ставим заново.
+  let lastW = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== lastW || !open) { lastW = innerWidth; closePop(); } else place(open.pop, open.anchor); });
   document.addEventListener('scroll', (e) => { if (open && !open.pop.contains(e.target)) place(open.pop, open.anchor); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { const a = open.anchor; closePop(); a.focus({ preventScroll: true }); e.stopPropagation(); e.preventDefault(); } }, true);
 
@@ -145,7 +147,8 @@
       if (multiple && 'compact' in sel.dataset) {
         btn.innerHTML = sv.length ? `<span class="y-select__value">${esc(sv.length > 1 ? `${sel.dataset.placeholder || 'Выбрано'}: ${sv.length}` : cap(sv[0].textContent))}</span>` : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
       } else if (multiple) {
-        btn.innerHTML = sv.length ? sv.map((o, i) => `<span class="y-tag" data-c="${(i % 8) + 1}">${esc(cap(o.textContent))}</span>`).join('') : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
+        // У каждого значения — крестик «убрать» (владелец 09.12.2026): не искать его в списке. Внутри кнопки — span, не button.
+        btn.innerHTML = sv.length ? sv.map((o, i) => `<span class="y-tag" data-c="${(i % 8) + 1}">${esc(cap(o.textContent))}${sel.disabled ? '' : `<span class="y-tag__x" role="button" aria-label="Убрать: ${esc(cap(o.textContent))}" data-v="${esc(o.value)}">×</span>`}</span>`).join('') : `<span class="y-select__value" data-placeholder>${esc(sel.dataset.placeholder || 'Выберите')}</span>`;
       } else {
         const o = sv[0];
         const ph = !o || (o.value === '' && sel.dataset.placeholder);
@@ -168,8 +171,24 @@
       showPop(box, btn, null, { width: 'anchor' });
       box.focusFirst();
     }
-    btn.addEventListener('click', toggle);
-    btn.addEventListener('keydown', (e) => { if (['ArrowDown', 'ArrowUp'].includes(e.key) && !(open && open.anchor === btn)) { e.preventDefault(); toggle(); } });
+    btn.addEventListener('click', (e) => {
+      const x = e.target.closest?.('.y-tag__x');
+      if (x && multiple) {
+        e.preventDefault();
+        const o = [...sel.options].find((y) => y.value === x.dataset.v);
+        if (o) { o.selected = false; fire(sel, 'input'); fire(sel, 'change'); if (open && open.anchor === btn) closePop(); }
+        return;
+      }
+      toggle();
+    });
+    btn.addEventListener('keydown', (e) => {
+      if (['ArrowDown', 'ArrowUp'].includes(e.key) && !(open && open.anchor === btn)) { e.preventDefault(); toggle(); return; }
+      // Backspace/Delete — убрать последнее выбранное значение (крестик мышью не доступен с клавиатуры).
+      if (multiple && !sel.disabled && (e.key === 'Backspace' || e.key === 'Delete') && !(open && open.anchor === btn)) {
+        const v = [...sel.selectedOptions].pop();
+        if (v) { e.preventDefault(); v.selected = false; fire(sel, 'input'); fire(sel, 'change'); }
+      }
+    });
   }
 
   // ── дата и время ─────────────────────────────────────────────────────────

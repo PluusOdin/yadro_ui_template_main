@@ -365,7 +365,7 @@
 .y-tag { --y-tag-c: var(--y-color-data-1); display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: var(--y-radius-sm);
   background: color-mix(in srgb, var(--y-tag-c) 14%, transparent); color: color-mix(in srgb, var(--y-tag-c) 75%, var(--y-color-text));
   font-size: var(--y-font-size-sm); font-weight: var(--y-font-weight-medium); white-space: nowrap; }
-.y-tag__x { appearance: none; border: 0; background: none; padding: 0; margin-right: -3px; width: 16px; height: 16px; border-radius: 4px; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; opacity: .7; }
+.y-tag__x { appearance: none; border: 0; background: none; padding: 0; margin-right: -3px; width: 16px; height: 16px; border-radius: 4px; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; opacity: .7; display: inline-grid; place-items: center; flex: none; }
 .y-tag__x:hover { opacity: 1; background: color-mix(in srgb, var(--y-tag-c) 25%, transparent); }
 .y-tag[data-c="2"] { --y-tag-c: var(--y-color-data-2); } .y-tag[data-c="3"] { --y-tag-c: var(--y-color-data-3); } .y-tag[data-c="4"] { --y-tag-c: var(--y-color-data-4); }
 .y-tag[data-c="5"] { --y-tag-c: var(--y-color-data-5); } .y-tag[data-c="6"] { --y-tag-c: var(--y-color-data-6); } .y-tag[data-c="7"] { --y-tag-c: var(--y-color-data-7); }
