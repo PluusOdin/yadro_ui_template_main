@@ -48,6 +48,8 @@ interface Ctx {
   settings: Settings;
   saveSettings(patch: Partial<Settings>): void;
   apps: AppMenu[];
+  /** Список приложений уже пришёл (или не пришёл с ошибкой): до этого режим экрана приложения неизвестен. */
+  appsLoaded: boolean;
   toast(text: string, bad?: boolean, action?: ToastAction): void;
   fail(e: unknown): void;
   /** Подтверждение: true — да. */
@@ -113,6 +115,7 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   const [settingsOk, setSettingsOk] = useState<boolean | null>(null);
   const current = useRef<Settings>({});
   const [apps, setApps] = useState<AppMenu[]>([]);
+  const [appsLoaded, setAppsLoaded] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asks, setAsks] = useState<AskState[]>([]);
   const seq = useRef(0);
@@ -129,7 +132,7 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   const closeAsk = useCallback((v: string | boolean | null) => setAsks((l) => { l[0]?.resolve(v); return l.slice(1); }), []);
 
   const loadModel = useCallback(async () => { setModel(await call<ModelM>('GET', '/model')); }, []);
-  const loadApps = useCallback(() => call<{ items: AppMenu[] }>('GET', '/apps').then((r) => setApps(r.items), () => setApps([])), []);
+  const loadApps = useCallback(() => call<{ items: AppMenu[] }>('GET', '/apps').then((r) => setApps(r.items), () => setApps([])).finally(() => setAppsLoaded(true)), []);
 
   useEffect(() => {
     loadModel().catch(fail);
@@ -161,10 +164,10 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     me, model,
     // По основному ключу, а если его сменили — по любому ID объекта (Д-22): ссылка с прежним ID не ломается.
     object: (key) => model.objects.find((o) => o.key === key && !o.deleted) ?? model.objects.find((o) => !o.deleted && o.ids?.some((x) => x.id === key)),
-    settings, saveSettings, apps, toast, fail, reloadModel: loadModel,
+    settings, saveSettings, apps, appsLoaded, toast, fail, reloadModel: loadModel,
     confirm: async (a) => (await ask(a)) === true,
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
-  } : null), [me, model, settings, saveSettings, apps, toast, fail, loadModel, ask]);
+  } : null), [me, model, settings, saveSettings, apps, appsLoaded, toast, fail, loadModel, ask]);
 
   if (!value) return <div className="center"><div className="muted">Загрузка…</div><Toasts list={toasts} /></div>;
   return (

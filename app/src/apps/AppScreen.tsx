@@ -6,12 +6,39 @@ import { useEffect, useRef, useState } from 'react';
 import { shell } from '../bridge.ts';
 import { navigate, recordLocation } from '../router.ts';
 import { Layout } from '../shell/Layout.tsx';
-import { useApp } from '../state.tsx';
+import { type AppMenu, type MenuItem, useApp } from '../state.tsx';
+
+/**
+ * Пункт меню экрана по адресу /a/<код>/<файл>#<путь>: режим области (Ин-69) — из объявления приложения, а не из
+ * точного вида адреса. «/a/crm/», «/a/crm/index.html» и «/a/crm/#/deals» — один файл входа. Сначала пункт с тем же
+ * внутренним путём (или его началом), затем общий режим всех пунктов файла, затем пункт самого файла без пути; нет пунктов — auto.
+ */
+function screenItem(a: AppMenu, file: string, hash: string): MenuItem | undefined {
+  const entry = typeof a.ui?.entry === 'string' ? a.ui.entry.replace(/^\//, '') : 'index.html';
+  const norm = (f: string) => (f === '' ? entry : f);
+  const split = (p: string) => {
+    const i = p.indexOf('#');
+    return { f: norm((i < 0 ? p : p.slice(0, i)).replace(/^\//, '')), h: i < 0 ? '' : p.slice(i + 1) };
+  };
+  const own = a.menu.filter((m) => split(m.path).f === norm(file));
+  const trim = (x: string) => x.replace(/\/+$/, '');
+  const h = trim(hash);
+  // Пункт с тем же внутренним путём или его началом («/deals» для «/deals/list»), самый длинный.
+  const exact = own
+    .map((m) => ({ m, x: trim(split(m.path).h) }))
+    .filter(({ x }) => x && (h === x || h.startsWith(`${x}/`)))
+    .sort((p, q) => q.x.length - p.x.length)[0]?.m;
+  if (exact) return exact;
+  if (own.length && own.every((m) => (m.mode ?? 'auto') === (own[0]?.mode ?? 'auto'))) return own[0];
+  return own.find((m) => !split(m.path).h) ?? own[0];
+}
 
 export function AppScreen({ code, file, hash }: { code: string; file: string; hash: string }) {
   const app = useApp();
   const a = app.apps.find((x) => x.code === code);
-  const item = a?.menu.find((m) => m.path.replace(/^\//, '') === file);
+  // Режим — по адресу открытия: внутренние переходы экрана (yadro.path) и «Назад» его не меняют.
+  const [first, setFirst] = useState(hash);
+  const item = a ? screenItem(a, file, first) : undefined;
   const mode = item?.mode === 'fill' ? 'fill' : 'auto';
   const box = useRef<HTMLDivElement>(null);
   const screen = useRef<MountedScreen | null>(null);
@@ -21,7 +48,8 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
 
   useEffect(() => {
     const el = box.current;
-    if (!el) return;
+    // До списка приложений режим неизвестен: рамку не создаём, чтобы не пересоздавать её с другим режимом.
+    if (!el || !app.appsLoaded) return;
     setErr(null);
     shown.current = hash;
     let m: MountedScreen;
@@ -40,11 +68,15 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
     }
     screen.current = m;
     return () => { m.destroy(); screen.current = null; };
-  }, [code, file]); // eslint-disable-line react-hooks/exhaustive-deps
+    // mode — в зависимостях: переход к пункту с другим режимом пересоздаёт рамку.
+  }, [code, file, mode, app.appsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // «Назад»/«Вперёд» на шаг внутри того же экрана (Ин-68).
   useEffect(() => {
     if (!screen.current || hash === shown.current) return;
+    // Переход снаружи (меню, «Назад») к пункту того же файла с другим режимом — рамка пересоздаётся с его режимом.
+    const next = a ? screenItem(a, file, hash) : undefined;
+    if ((next?.mode === 'fill' ? 'fill' : 'auto') !== mode) { setFirst(hash); return; }
     shown.current = hash;
     screen.current.setPath(hash || '/');
   }, [hash]);
