@@ -251,7 +251,7 @@
 .y-fieldset > legend { font-weight: var(--y-font-weight-semibold); padding: 0 var(--y-space-100); }
 
 /* ════ 4. Навигация ═════════════════════════════════════════════════════════ */
-.y-tabs { display: flex; gap: var(--y-space-100); border-bottom: 1px solid var(--y-color-border); overflow-x: auto; scrollbar-width: none; }
+.y-tabs { display: flex; flex-shrink: 0; gap: var(--y-space-100); border-bottom: 1px solid var(--y-color-border); overflow-x: auto; scrollbar-width: none; }
 .y-tab { appearance: none; border: 0; background: none; padding: var(--y-space-200) var(--y-space-300); margin-bottom: -1px; border-bottom: 2px solid transparent;
   font: inherit; font-size: var(--y-font-size-base); color: var(--y-color-text-muted); cursor: pointer; display: inline-flex; gap: var(--y-space-150); align-items: center; white-space: nowrap; }
 .y-tab:hover { color: var(--y-color-text); }
@@ -457,7 +457,7 @@
 
 /* ════ 6. Бизнес-элементы ═══════════════════════════════════════════════════ */
 /* путь стадий (как стадии сделки в Битрикс24 / Path в Salesforce) */
-.y-path { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.y-path { display: flex; flex-shrink: 0; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .y-path__stage { --y-ps-bg: var(--y-color-bg-sunken); --y-ps-fg: var(--y-color-text-muted);
   appearance: none; flex: 1 1 0; min-width: 96px; height: 36px; border: 0; background: var(--y-ps-bg); color: var(--y-ps-fg); font: inherit; font-size: var(--y-font-size-md);
   font-weight: var(--y-font-weight-medium); padding: 0 18px 0 22px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
