@@ -354,6 +354,9 @@
 .y-badge--dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .y-badge--plain { background: none; padding: 0; height: auto; }
 .y-badge--solid { --y-b-bg: var(--y-color-accent); --y-b-fg: var(--y-color-accent-on); }
+/* крупный бейдж — высотой с кнопку (баланс в шапке «Оплаты», 08.12.2026) */
+.y-badge--lg { height: var(--y-size-control-md); padding: 0 14px; gap: 8px; font-size: var(--y-font-size-base); }
+.y-badge--lg b { font-weight: var(--y-font-weight-bold); }
 /* счётчик */
 .y-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--y-radius-pill); background: var(--y-color-danger);
   color: var(--y-color-danger-on); font-size: 11px; font-weight: var(--y-font-weight-bold); line-height: 1; }
@@ -614,6 +617,28 @@
 .y-drawer--wide { width: min(720px, 100vw); }
 @media (max-width: 760px) { .y-drawer { border-radius: 0; } }
 
+/* закреплённая плашка внизу (09.12.2026): правка карточки «Сохранить · Отменить · Изменено: N», действия над выбранными
+   строками списка «Выбрано: N · [Выберите действие] · [значение] · Применить · Для всех». Ставится последней в своём
+   контейнере (страница, шторка, слайдер) и держится у его нижнего края; показывается, только когда нужна ([hidden] — нет).
+   <div class="y-actionbar" role="region" aria-label="…"><span class="y-actionbar__info">Выбрано: <b>3</b></span>
+     <select class="y-select">…</select> [значение — в обёртке y-row, её и прячут] <button class="y-btn y-btn--primary">Применить</button>
+     <label class="y-choice"><input class="y-check" type="checkbox">Для всех</label><span class="y-spacer"></span>…справа…</div> */
+.y-actionbar { position: sticky; bottom: 0; z-index: var(--y-z-sticky); display: flex; align-items: center; gap: var(--y-space-200); flex-wrap: wrap;
+  min-height: calc(var(--y-size-control-md) + 2 * var(--y-space-300)); padding: var(--y-space-300) var(--y-space-500);
+  background: var(--y-color-bg-surface); border-top: 1px solid var(--y-color-border); box-shadow: var(--y-shadow-up); animation: y-bar-in var(--y-motion-base) var(--y-motion-ease); }
+.y-actionbar__info { font-size: var(--y-font-size-md); color: var(--y-color-text-muted); white-space: nowrap; margin-right: var(--y-space-200); }
+.y-actionbar__info b { color: var(--y-color-text); font-weight: var(--y-font-weight-semibold); }
+.y-actionbar .y-select { width: 220px; flex: none; }
+.y-actionbar .y-input, .y-actionbar .y-date { width: 180px; flex: none; }
+.y-actionbar > .y-choice { align-items: center; margin-left: var(--y-space-200); }
+/* в шторке и на странице — во всю ширину и у нижнего края, даже когда содержимого мало */
+.y-drawer__body > .y-actionbar:last-child { margin: auto calc(-1 * var(--y-space-500)) calc(-1 * var(--y-space-500)); }
+.y-page > .y-actionbar:last-child { margin: auto calc(-1 * var(--y-space-600)) calc(-1 * var(--y-space-600)); }
+@media (max-width: 760px) {
+  .y-actionbar { padding: var(--y-space-200) var(--y-space-400); }
+  .y-actionbar .y-select, .y-actionbar .y-input, .y-actionbar .y-date { width: auto; flex: 1 1 160px; }
+}
+
 /* всплывающее окно у элемента и подсказка */
 .y-popover { position: fixed; z-index: var(--y-z-dropdown); background: var(--y-color-bg-overlay); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg);
   box-shadow: var(--y-shadow-lg); padding: var(--y-space-300); min-width: 200px; max-width: 360px; animation: y-pop var(--y-motion-fast) var(--y-motion-ease); }
@@ -639,6 +664,7 @@
 @keyframes y-spin { to { transform: rotate(360deg); } }
 @keyframes y-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 @keyframes y-slide { from { transform: translateX(40px); opacity: 0; } }
+@keyframes y-bar-in { from { transform: translateY(8px); opacity: 0; } }
 @keyframes y-toast-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes y-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes y-indet { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
