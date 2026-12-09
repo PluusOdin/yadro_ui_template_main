@@ -59,8 +59,20 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
   const chatsCode = chatsApp(apps)?.app.code;
   const withScreens = apps.filter((a) => a.menu.length && a.code !== chatsCode);
   // Пункт экрана активен по файлу и внутреннему пути: «/a/x/» и «/a/x/#/houses» — разные пункты одного экрана.
-  const here = `${route.path}${route.hash ? `#${route.hash}` : ''}`;
-  const screenActive = (to: string) => (to.includes('#') ? here.startsWith(to) : here === to || (route.path === to && !route.hash.startsWith('/') ) || (route.path === to && route.hash === '/'));
+  // Файл входа приложения и «/a/<код>/» — один адрес: «/a/crm/index.html#/deals» подсвечивает пункт «/a/crm/#/deals».
+  const normScreen = (p: string) => {
+    const m = /^\/a\/([a-z][a-z0-9]{1,15})\/([^#]*)(#.*)?$/.exec(p);
+    if (!m) return p;
+    const ui = apps.find((x) => x.code === m[1])?.ui;
+    const entry = typeof ui?.entry === 'string' ? ui.entry.replace(/^\//, '') : 'index.html';
+    return `/a/${m[1]}/${m[2] === entry ? '' : m[2]}${m[3] ?? ''}`;
+  };
+  const herePath = normScreen(route.path);
+  const here = `${herePath}${route.hash ? `#${route.hash}` : ''}`;
+  const screenActive = (raw: string) => {
+    const to = normScreen(raw);
+    return to.includes('#') ? here.startsWith(to) : here === to || (herePath === to && !route.hash.startsWith('/')) || (herePath === to && route.hash === '/');
+  };
   const toConfig = (path: string) => (e: MouseEvent) => { e.preventDefault(); close(); void navigate(path); };
 
   return (
