@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Паттерны экранов — оболочка Main («Плюс один»)</title>
+<link rel="stylesheet" href="../app/public/kit/tokens.css">
+<link rel="stylesheet" href="../app/public/kit/kit.css">
+<script src="../app/public/kit/kit.js" defer></script>
+<style>
+  /* Только раскладка демо-страницы и паттернов (цвета, шрифты, контролы — Кит Ядра v2). */
+  .doc-nav {
+    position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: var(--y-space-200); flex-wrap: wrap;
+    padding: var(--y-space-300) var(--y-space-600); background: var(--y-color-bg-canvas); border-bottom: 1px solid var(--y-color-border);
+  }
+  .doc-wrap { max-width: 1200px; margin: 0 auto; padding: var(--y-space-600); display: flex; flex-direction: column; gap: var(--y-space-800); }
+  .doc-sec { display: flex; flex-direction: column; gap: var(--y-space-300); scroll-margin-top: 72px; }
+  .doc-frame { border: 1px solid var(--y-color-border); border-radius: var(--y-radius-xl); overflow: hidden; background: var(--y-color-bg-canvas); display: flex; flex-direction: column; }
+  .doc-frame > .y-page { flex: 1; }
+  .doc-frame--card { max-width: 864px; width: 100%; }
+
+  /* Паттерн 2: 2 колонки в карточке (поля слева, лента истории справа) */
+  .card-split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 40%, 340px); gap: var(--y-space-400); align-items: stretch; }
+  .card-hist { contain: size; min-height: 300px; display: flex; flex-direction: column; }
+  .card-hist > .y-card__body { min-height: 0; overflow-y: auto; }
+  @media (max-width: 680px) {
+    .card-split { grid-template-columns: minmax(0, 1fr); }
+    .card-hist { contain: none; min-height: 0; }
+    .card-hist > .y-card__body { overflow: visible; }
+  }
+
+  /* Паттерн 3: вложенная таблица товаров и итоги */
+  .goods-totals { margin-left: auto; min-width: 260px; }
+  .goods-totals .y-dl { grid-template-columns: 1fr max-content; }
+  .goods-totals .y-dl dt, .goods-totals .y-dl dd { text-align: right; }
+  .goods-qty { width: 76px; }
+  .goods-promo { width: 170px; flex: none; }
+
+  /* Паттерн 5: конструктор условий */
+  .cond-row { display: grid; grid-template-columns: minmax(0, 210px) 140px minmax(0, 1fr) auto; gap: var(--y-space-200); align-items: start; }
+  .cond-join { width: max-content; }
+  @media (max-width: 760px) {
+    .doc-wrap { padding: var(--y-space-400); }
+    .cond-row { grid-template-columns: minmax(0, 1fr) 130px auto; }
+    .cond-row > .cond-val { grid-column: 1 / 3; grid-row: 2; }
+  }
+</style>
+</head>
+<body class="y-root">
+  <nav class="doc-nav" aria-label="Навигация по паттернам">
+    <b>Main · Эталонные паттерны</b>
+    <a class="y-btn y-btn--ghost y-btn--sm" href="#p1">1. Список</a>
+    <a class="y-btn y-btn--ghost y-btn--sm" href="#p2">2. Карточка в слайдере</a>
+    <a class="y-btn y-btn--ghost y-btn--sm" href="#p3">3. Вложенная таблица</a>
+    <a class="y-btn y-btn--ghost y-btn--sm" href="#p4">4. Календарь и шахматка</a>
+    <a class="y-btn y-btn--ghost y-btn--sm" href="#p5">5. Формы и условия</a>
+    <span class="y-spacer"></span>
+    <label class="y-choice" style="align-items:center">
+      <input class="y-switch" type="checkbox" id="theme-toggle">
+      <span class="y-small">Тёмная тема</span>
+    </label>
+  </nav>
+
+  <div class="doc-wrap">
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- ПАТТЕРН 1: ПОЛНАЯ ТАБЛИЦА СПИСКА                                  -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="doc-sec" id="p1">
+      <div>
+        <h2 class="y-h2">Паттерн 1. Полная таблица списка</h2>
+        <p class="y-muted y-small">Заголовок слева, «+ Добавить» справа сверху; единая строка фильтров <code>y-filterbar</code>; чекбоксы открывают снизу контекстную <code>y-actionbar</code>; действия строки — в «⋯»; клик по строке открывает слайдер.</p>
+      </div>
+      <div class="doc-frame">
+        <header class="y-page-header">
+          <h1 class="y-page-header__title">Сделки</h1>
+          <div class="y-segmented" role="group" aria-label="Вид">
+            <button class="y-segmented__item" type="button" aria-pressed="true">Список</button>
+            <button class="y-segmented__item" type="button" aria-pressed="false">Канбан</button>
+          </div>
+          <span class="y-spacer"></span>
+          <button class="y-btn y-btn--primary" type="button" data-open-slider="Новая сделка">
+            <svg class="y-icon"><use href="#i-plus"/></svg>Добавить сделку
+          </button>
+        </header>
+
+        <div class="y-page">
+          <div class="y-filterbar">
+            <div class="y-input-group y-search">
+              <svg class="y-icon"><use href="#i-search"/></svg>
+              <input class="y-input" type="search" id="p1-q" placeholder="Поиск по названию или клиенту">
+            </div>
+            <select class="y-select" id="p1-stage" aria-label="Стадия">
+              <option value="">Все стадии</option>
+              <option value="new">Новая</option>
+              <option value="work">В работе</option>
+              <option value="won">Оплачена</option>
+            </select>
+            <select class="y-select" aria-label="Ответственный">
+              <option value="">Все ответственные</option>
+              <option value="e1">Иванов Алексей</option>
+              <option value="e2">Петрова Мария</option>
+            </select>
+          </div>
+
+          <div class="y-table-wrap">
+            <table class="y-table y-table--clickable" id="p1-table">
+              <thead>
+                <tr>
+                  <th style="width:42px"><input class="y-check" type="checkbox" id="p1-all" aria-label="Выбрать все"></th>
+                  <th><button class="y-sort" type="button" aria-sort="none">Сделка</button></th>
+                  <th>Стадия</th>
+                  <th>Клиент</th>
+                  <th class="y-num"><button class="y-sort" type="button" aria-sort="descending">Сумма</button></th>
+                  <th style="width:48px" aria-label="Действия"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-id="104" data-stage="work" data-title="Поставка оборудования">
+                  <td><input class="y-check p1-chk" type="checkbox" aria-label="Выбрать"></td>
+                  <td><b>Поставка оборудования</b> <span class="y-muted y-small">№104</span></td>
+                  <td><span class="y-badge y-badge--accent y-badge--dot">В работе</span></td>
+                  <td>ООО «Вектор»</td>
+                  <td class="y-num">245 000 ₽</td>
+                  <td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" type="button" data-y-menu="#p1-row-menu" aria-label="Действия"><svg class="y-icon"><use href="#i-more-horizontal"/></svg></button></td>
+                </tr>
+                <tr data-id="105" data-stage="new" data-title="Обслуживание на квартал">
+                  <td><input class="y-check p1-chk" type="checkbox" aria-label="Выбрать"></td>
+                  <td><b>Обслуживание на квартал</b> <span class="y-muted y-small">№105</span></td>
+                  <td><span class="y-badge y-badge--info y-badge--dot">Новая</span></td>
+                  <td>ИП Соколов</td>
+                  <td class="y-num">84 000 ₽</td>
+                  <td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" type="button" data-y-menu="#p1-row-menu" aria-label="Действия"><svg class="y-icon"><use href="#i-more-horizontal"/></svg></button></td>
+                </tr>
+                <tr data-id="103" data-stage="won" data-title="Внедрение учёта">
+                  <td><input class="y-check p1-chk" type="checkbox" aria-label="Выбрать"></td>
+                  <td><b>Внедрение учёта</b> <span class="y-muted y-small">№103</span></td>
+                  <td><span class="y-badge y-badge--success y-badge--dot">Оплачена</span></td>
+                  <td>АО «Север»</td>
+                  <td class="y-num">410 000 ₽</td>
+                  <td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" type="button" data-y-menu="#p1-row-menu" aria-label="Действия"><svg class="y-icon"><use href="#i-more-horizontal"/></svg></button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <template id="p1-row-menu">
+            <div class="y-option" data-value="open"><svg class="y-icon"><use href="#i-external-link"/></svg>Открыть карточку</div>
+            <div class="y-option" data-value="copy"><svg class="y-icon"><use href="#i-copy"/></svg>Дублировать</div>
+            <hr>
+            <div class="y-option y-option--danger" data-value="delete"><svg class="y-icon"><use href="#i-trash-2"/></svg>В корзину</div>
+          </template>
+
+          <div class="y-actionbar" id="p1-bulk" role="region" aria-label="Групповые действия" hidden>
+            <span class="y-actionbar__info">Выбрано: <b id="p1-count">0</b></span>
+            <select class="y-select" aria-label="Действие">
+              <option value="">Выберите действие…</option>
+              <option value="stage">Сменить стадию</option>
+              <option value="owner">Назначить ответственного</option>
+              <option value="trash">Переместить в корзину</option>
+            </select>
+            <button class="y-btn y-btn--primary" type="button" id="p1-apply">Применить</button>
+            <span class="y-spacer"></span>
+            <button class="y-btn y-btn--ghost" type="button" id="p1-clear">Снять выбор</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- ПАТТЕРН 2: ДЕТАЛЬНАЯ КАРТОЧКА ЗАПИСИ В СЛАЙДЕРЕ                   -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="doc-sec" id="p2">
+      <div class="y-row">
+        <div>
+          <h2 class="y-h2">Паттерн 2. Детальная карточка записи в слайдере</h2>
+          <p class="y-muted y-small">Чистая шапка без «Добавить», путь стадий <code>y-path</code>, вкладки без сжатия, 2 колонки (поля + <code>y-timeline</code>). Измените любое поле — снизу появится <code>y-actionbar</code>.</p>
+        </div>
+        <span class="y-spacer"></span>
+        <button class="y-btn" type="button" data-open-slider="Поставка оборудования">Открыть в живом слайдере справа</button>
+      </div>
+
+      <div class="doc-frame doc-frame--card">
+        <header class="y-drawer__head">
+          <h2 class="y-drawer__title y-ellipsis">Поставка оборудования <span class="y-muted y-small">№104</span></h2>
+          <span class="y-badge y-badge--accent y-badge--dot" id="p2-badge">В работе</span>
+          <button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" type="button" data-y-menu="#p1-row-menu" aria-label="Ещё">
+            <svg class="y-icon"><use href="#i-more-horizontal"/></svg>
+          </button>
+        </header>
+
+        <div class="y-drawer__body">
+          <div class="y-path" id="p2-path" role="list" aria-label="Стадия сделки">
+            <button class="y-path__stage" type="button" data-state="done" data-label="Новая">Новая</button>
+            <button class="y-path__stage" type="button" aria-current="step" data-label="В работе">В работе</button>
+            <button class="y-path__stage" type="button" data-label="Счёт">Счёт</button>
+            <button class="y-path__stage" type="button" data-label="Оплачена">Оплачена</button>
+          </div>
+
+          <div class="y-tabs" role="tablist">
+            <button class="y-tab" type="button" role="tab" aria-selected="true" aria-controls="p2-t1">Общие</button>
+            <button class="y-tab" type="button" role="tab" aria-selected="false" aria-controls="p2-t2">Документы</button>
+          </div>
+
+          <div id="p2-t1" class="card-split">
+            <div class="y-stack">
+              <section class="y-card">
+                <div class="y-card__head">О сделке</div>
+                <div class="y-card__body y-stack">
+                  <div class="y-field">
+                    <label class="y-field__label" for="p2-title">Название</label>
+                    <input class="y-input" id="p2-title" data-p2="title" value="Поставка оборудования">
+                  </div>
+                  <div class="y-form__row">
+                    <div class="y-field">
+                      <label class="y-field__label" for="p2-sum">Сумма</label>
+                      <div class="y-input-group">
+                        <input class="y-input" id="p2-sum" data-p2="sum" inputmode="decimal" value="245000">
+                        <span class="y-input-group__suffix">₽</span>
+                      </div>
+                    </div>
+                    <div class="y-field">
+                      <label class="y-field__label" for="p2-date">Дата закрытия</label>
+                      <input class="y-input" id="p2-date" type="date" data-p2="date" value="2026-12-25">
+                    </div>
+                  </div>
+                  <div class="y-field">
+                    <label class="y-field__label" for="p2-owner">Ответственный</label>
+                    <select class="y-select" id="p2-owner" data-p2="owner">
+                      <option value="e1" selected>Иванов Алексей</option>
+                      <option value="e2">Петрова Мария</option>
+                    </select>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <section class="y-card card-hist">
+              <div class="y-card__head">История</div>
+              <div class="y-card__body">
+                <ul class="y-timeline">
+                  <li class="y-timeline__item">
+                    <span class="y-timeline__dot" data-tone="accent"><svg><use href="#i-check"/></svg></span>
+                    <div class="y-timeline__head"><b>Иванов Алексей</b> перевёл в «В работе»</div>
+                    <div class="y-timeline__time">10.12.2026, 14:20</div>
+                  </li>
+                  <li class="y-timeline__item">
+                    <span class="y-timeline__dot" data-tone="success"><svg><use href="#i-receipt"/></svg></span>
+                    <div class="y-timeline__head">Добавлены товары на <b>245 000 ₽</b></div>
+                    <div class="y-timeline__time">09.12.2026, 16:40</div>
+                  </li>
+                  <li class="y-timeline__item">
+                    <span class="y-timeline__dot"><svg><use href="#i-plus"/></svg></span>
+                    <div class="y-timeline__head"><b>Петрова Мария</b> создала сделку</div>
+                    <div class="y-timeline__time">09.12.2026, 11:05</div>
+                  </li>
+                </ul>
+              </div>
+            </section>
+          </div>
+
+          <div id="p2-t2" hidden>
+            <div class="y-empty">
+              <div class="y-empty__icon"><svg class="y-icon"><use href="#i-file-text"/></svg></div>
+              <div class="y-empty__title">Документов пока нет</div>
+              <p class="y-empty__text">Счета и акты по сделке появятся здесь после формирования.</p>
+            </div>
+          </div>
+
+          <div class="y-actionbar" id="p2-savebar" role="region" aria-label="Сохранение изменений" hidden>
+            <button class="y-btn y-btn--primary" type="button" id="p2-save">Сохранить</button>
+            <button class="y-btn y-btn--ghost" type="button" id="p2-cancel">Отменить</button>
+            <span class="y-actionbar__info">Изменено полей: <b id="p2-dirty">0</b></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- ПАТТЕРН 3: ВЛОЖЕННАЯ ТАБЛИЦА (ПОЗИЦИИ / ТОВАРЫ)                   -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="doc-sec" id="p3">
+      <div>
+        <h2 class="y-h2">Паттерн 3. Вложенная таблица (позиции / товары)</h2>
+        <p class="y-muted y-small">Кнопка «+ Добавить товар» — строго в правом верхнем углу над таблицей; под таблицей — скидки и промокод; справа — итоги столбиком. Измените количество или добавьте позицию — появится плашка сохранения.</p>
+      </div>
+      <div class="doc-frame">
+        <div class="y-page">
+          <div class="y-toolbar">
+            <h3 class="y-h3">Товары и услуги</h3>
+            <span class="y-muted y-small" id="p3-cnt">2 позиции</span>
+            <span class="y-spacer"></span>
+            <button class="y-btn y-btn--primary y-btn--sm" type="button" id="p3-add">
+              <svg class="y-icon"><use href="#i-plus"/></svg>Добавить товар
+            </button>
+          </div>
+
+          <div class="y-table-wrap">
+            <table class="y-table y-table--compact" id="p3-table">
+              <thead>
+                <tr>
+                  <th>Наименование</th>
+                  <th class="y-num" style="width:96px">Кол-во</th>
+                  <th class="y-num" style="width:120px">Цена</th>
+                  <th class="y-num" style="width:110px">Скидка</th>
+                  <th class="y-num" style="width:120px">Сумма</th>
+                  <th style="width:42px" aria-label="Убрать"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-price="15000" data-disc="10">
+                  <td>Аренда конференц-зала</td>
+                  <td class="y-num"><input class="y-input y-input--sm goods-qty y-num p3-qty" type="number" min="1" value="2"></td>
+                  <td class="y-num">15 000 ₽</td>
+                  <td class="y-num"><span class="y-badge y-badge--success">−10%</span></td>
+                  <td class="y-num p3-sum"><b>27 000 ₽</b></td>
+                  <td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm p3-del" type="button" aria-label="Убрать"><svg class="y-icon"><use href="#i-trash-2"/></svg></button></td>
+                </tr>
+                <tr data-price="5000" data-disc="0">
+                  <td>Проектор и звук</td>
+                  <td class="y-num"><input class="y-input y-input--sm goods-qty y-num p3-qty" type="number" min="1" value="1"></td>
+                  <td class="y-num">5 000 ₽</td>
+                  <td class="y-num"><span class="y-muted">—</span></td>
+                  <td class="y-num p3-sum"><b>5 000 ₽</b></td>
+                  <td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm p3-del" type="button" aria-label="Убрать"><svg class="y-icon"><use href="#i-trash-2"/></svg></button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="y-row">
+            <span class="y-muted y-small">Скидки:</span>
+            <span class="y-row" id="p3-tags">
+              <span class="y-tag" data-c="2">Раннее бронирование −10% <button class="y-tag__x" type="button" aria-label="Снять">×</button></span>
+            </span>
+            <span class="y-spacer"></span>
+            <input class="y-input y-input--sm goods-promo" id="p3-promo" placeholder="Промокод">
+            <button class="y-btn y-btn--sm" type="button" id="p3-promo-btn">Применить</button>
+          </div>
+
+          <div class="goods-totals">
+            <dl class="y-dl">
+              <dt>Без скидки</dt><dd class="y-num" id="p3-base">35 000 ₽</dd>
+              <dt>Скидка</dt><dd class="y-num" id="p3-disc">−3 000 ₽</dd>
+              <dt><b>Итого</b></dt><dd class="y-num"><b id="p3-total">32 000 ₽</b></dd>
+            </dl>
+          </div>
+
+          <div class="y-actionbar" id="p3-savebar" role="region" aria-label="Сохранение товаров" hidden>
+            <button class="y-btn y-btn--primary" type="button" id="p3-save">Сохранить</button>
+            <button class="y-btn y-btn--ghost" type="button" id="p3-cancel">Отменить</button>
+            <span class="y-actionbar__info">Состав товаров изменён</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- ПАТТЕРН 4: КАЛЕНДАРЬ / ШАХМАТКА / РАСПИСАНИЕ                      -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="doc-sec" id="p4">
+      <div>
+        <h2 class="y-h2">Паттерн 4. Календарь / шахматка / расписание</h2>
+        <p class="y-muted y-small">Переключение периодов и режима («Шахматка» / «Месяц»), клик по полосе брони или пустому слоту открывает карточку события в слайдере справа.</p>
+      </div>
+      <div class="doc-frame">
+        <header class="y-page-header">
+          <h1 class="y-page-header__title">Расписание</h1>
+          <div class="y-btn-group">
+            <button class="y-btn y-btn--icon" type="button" aria-label="Назад"><svg class="y-icon"><use href="#i-chevron-left"/></svg></button>
+            <button class="y-btn" type="button">Сегодня</button>
+            <button class="y-btn y-btn--icon" type="button" aria-label="Вперёд"><svg class="y-icon"><use href="#i-chevron-right"/></svg></button>
+          </div>
+          <span class="y-page-header__meta">Декабрь 2026</span>
+          <span class="y-spacer"></span>
+          <div class="y-segmented" role="group" aria-label="Режим" data-y-manual id="p4-mode">
+            <button class="y-segmented__item" type="button" aria-pressed="true" data-cal="sched">Шахматка</button>
+            <button class="y-segmented__item" type="button" aria-pressed="false" data-cal="month">Месяц</button>
+          </div>
+          <button class="y-btn y-btn--primary" type="button" data-open-slider="Новая бронь">
+            <svg class="y-icon"><use href="#i-plus"/></svg>Новая бронь
+          </button>
+        </header>
+
+        <div class="y-page">
+          <div id="p4-sched" class="y-sched" style="--y-sched-col:88px;--y-sched-res:180px">
+            <div class="y-sched__grid">
+              <div class="y-sched__corner">Объект</div>
+              <div class="y-sched__days">
+                <div class="y-sched__day">Пн<b>14</b></div>
+                <div class="y-sched__day" data-today>Вт<b>15</b></div>
+                <div class="y-sched__day">Ср<b>16</b></div>
+                <div class="y-sched__day">Чт<b>17</b></div>
+                <div class="y-sched__day">Пт<b>18</b></div>
+                <div class="y-sched__day" data-weekend>Сб<b>19</b></div>
+                <div class="y-sched__day" data-weekend>Вс<b>20</b></div>
+              </div>
+
+              <div class="y-sched__res"><b>Домик №1</b><span>до 4 гостей</span></div>
+              <div class="y-sched__track">
+                <div class="y-sched__slot" data-open-slider="Бронь · Домик №1 (14.12)"></div>
+                <div class="y-sched__slot"></div><div class="y-sched__slot"></div><div class="y-sched__slot"></div>
+                <div class="y-sched__slot" data-open-slider="Бронь · Домик №1 (18.12)"></div>
+                <div class="y-sched__slot" data-weekend data-open-slider="Бронь · Домик №1 (19.12)"></div>
+                <div class="y-sched__slot" data-weekend></div>
+                <button class="y-sched__bar" type="button" data-tone="success" data-open-slider="Бронь №41 · Смирнов А." style="left:calc(1 * var(--y-sched-col) + 4px);width:calc(3 * var(--y-sched-col) - 8px)">
+                  <b>Смирнов А.</b><span>Оплачено · 24 000 ₽</span>
+                </button>
+              </div>
+
+              <div class="y-sched__res"><b>Домик №2</b><span>до 2 гостей</span></div>
+              <div class="y-sched__track">
+                <div class="y-sched__slot" data-open-slider="Бронь · Домик №2 (14.12)"></div>
+                <div class="y-sched__slot"></div><div class="y-sched__slot"></div><div class="y-sched__slot"></div>
+                <div class="y-sched__slot"></div>
+                <div class="y-sched__slot" data-weekend></div>
+                <div class="y-sched__slot" data-weekend></div>
+                <button class="y-sched__bar" type="button" data-tone="warning" data-open-slider="Бронь №42 · Кузнецова Е." style="left:calc(4 * var(--y-sched-col) + 4px);width:calc(2 * var(--y-sched-col) - 8px)">
+                  <b>Кузнецова Е.</b><span>Бронь · 14 000 ₽</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="p4-month" class="y-month" hidden>
+            <div class="y-month__wd">Пн</div><div class="y-month__wd">Вт</div><div class="y-month__wd">Ср</div>
+            <div class="y-month__wd">Чт</div><div class="y-month__wd">Пт</div><div class="y-month__wd">Сб</div><div class="y-month__wd">Вс</div>
+            <div class="y-month__cell"><span class="y-month__num">14</span></div>
+            <div class="y-month__cell" data-today><span class="y-month__num">15</span><div class="y-event" data-open-slider="Заезд · Смирнов А." style="--y-ev-c:var(--y-color-success)">14:00 Смирнов А.</div></div>
+            <div class="y-month__cell"><span class="y-month__num">16</span></div>
+            <div class="y-month__cell"><span class="y-month__num">17</span><div class="y-event" data-open-slider="Выезд · Смирнов А.">12:00 Выезд №1</div></div>
+            <div class="y-month__cell"><span class="y-month__num">18</span><div class="y-event" data-open-slider="Заезд · Кузнецова Е." style="--y-ev-c:var(--y-color-warning)">15:00 Кузнецова Е.</div></div>
+            <div class="y-month__cell"><span class="y-month__num">19</span></div>
+            <div class="y-month__cell"><span class="y-month__num">20</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- ПАТТЕРН 5: ФОРМЫ, ФИЛЬТРЫ И КОНСТРУКТОР УСЛОВИЙ                   -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="doc-sec" id="p5">
+      <div>
+        <h2 class="y-h2">Паттерн 5. Формы, фильтры и конструктор условий</h2>
+        <p class="y-muted y-small">Поля <code>y-field</code>, списки с поиском <code>y-select</code>, даты, переключатели <code>y-switch</code> и конструктор условий И/ИЛИ в группах <code>y-fieldset</code>.</p>
+      </div>
+      <div class="doc-frame">
+        <div class="y-page">
+          <div class="y-stack" id="p5-form">
+            <section class="y-card">
+              <div class="y-card__head">Параметры правила</div>
+              <div class="y-card__body y-stack">
+                <div class="y-form__row">
+                  <div class="y-field">
+                    <label class="y-field__label" for="p5-name">Название</label>
+                    <input class="y-input" id="p5-name" value="Скидка выходного дня">
+                  </div>
+                  <div class="y-field">
+                    <label class="y-field__label" for="p5-val">Размер</label>
+                    <div class="y-input-group">
+                      <input class="y-input" id="p5-val" inputmode="decimal" value="15">
+                      <span class="y-input-group__suffix">%</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="y-form__row">
+                  <div class="y-field">
+                    <label class="y-field__label" for="p5-from">Действует с</label>
+                    <input class="y-input" id="p5-from" type="date" value="2026-12-01">
+                  </div>
+                  <div class="y-field">
+                    <label class="y-field__label" for="p5-to">По дату</label>
+                    <input class="y-input" id="p5-to" type="date" value="2026-12-31">
+                  </div>
+                </div>
+
+                <div class="y-field">
+                  <label class="y-field__label" for="p5-cats">Категории товаров (поиск при &gt; 7 пунктах)</label>
+                  <select class="y-select" id="p5-cats" multiple data-placeholder="Выберите категории">
+                    <option selected>Аренда зала</option>
+                    <option selected>Проживание</option>
+                    <option>Дополнительные услуги</option>
+                    <option>Оборудование</option>
+                    <option>Питание</option>
+                    <option>Трансфер</option>
+                    <option>Мероприятия</option>
+                    <option>Сертификаты</option>
+                  </select>
+                </div>
+
+                <label class="y-choice" style="align-items:center">
+                  <input class="y-switch" type="checkbox" checked>
+                  <span>Применять автоматически при расчёте сделки</span>
+                </label>
+              </div>
+            </section>
+
+            <section class="y-card">
+              <div class="y-card__head">Когда действует</div>
+              <div class="y-card__body y-stack">
+                <fieldset class="y-fieldset y-stack" id="p5-conds">
+                  <div class="y-row">
+                    <span class="y-muted y-small">Выполняются</span>
+                    <select class="y-select y-select--sm cond-join" aria-label="Связка">
+                      <option value="all" selected>все условия (И)</option>
+                      <option value="any">любое условие (ИЛИ)</option>
+                    </select>
+                  </div>
+                  <div class="cond-row">
+                    <select class="y-select" aria-label="Поле">
+                      <option selected>Сумма сделки</option>
+                      <option>День недели</option>
+                      <option>Сегмент клиента</option>
+                    </select>
+                    <select class="y-select" aria-label="Оператор">
+                      <option selected>≥</option><option>&gt;</option><option>=</option><option>между</option>
+                    </select>
+                    <div class="cond-val">
+                      <div class="y-input-group">
+                        <input class="y-input" inputmode="decimal" value="10000" aria-label="Значение">
+                        <span class="y-input-group__suffix">₽</span>
+                      </div>
+                    </div>
+                    <button class="y-btn y-btn--ghost y-btn--icon p5-del" type="button" aria-label="Убрать"><svg class="y-icon"><use href="#i-x"/></svg></button>
+                  </div>
+                </fieldset>
+                <div class="y-row">
+                  <button class="y-btn y-btn--sm" type="button" id="p5-add-cond"><svg class="y-icon"><use href="#i-plus"/></svg>Условие</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Живой слайдер справа -->
+  <dialog class="y-drawer y-drawer--wide" id="demo-slider">
+    <header class="y-drawer__head">
+      <h2 class="y-drawer__title y-ellipsis" id="slider-title">Карточка записи</h2>
+      <span class="y-badge y-badge--accent y-badge--dot">В работе</span>
+      <button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" type="button" data-y-close aria-label="Закрыть">
+        <svg class="y-icon"><use href="#i-x"/></svg>
+      </button>
+    </header>
+    <div class="y-drawer__body">
+      <div class="y-path" role="list" aria-label="Стадия">
+        <button class="y-path__stage" type="button" data-state="done">Новая</button>
+        <button class="y-path__stage" type="button" aria-current="step">В работе</button>
+        <button class="y-path__stage" type="button">Счёт</button>
+        <button class="y-path__stage" type="button">Оплачена</button>
+      </div>
+      <div class="card-split">
+        <section class="y-card">
+          <div class="y-card__head">Основные поля</div>
+          <div class="y-card__body y-stack">
+            <div class="y-field">
+              <label class="y-field__label" for="sl-name">Название</label>
+              <input class="y-input" id="sl-name" value="Поставка оборудования">
+            </div>
+            <div class="y-field">
+              <label class="y-field__label" for="sl-note">Комментарий</label>
+              <textarea class="y-textarea" id="sl-note" placeholder="Заметка для команды"></textarea>
+            </div>
+          </div>
+        </section>
+        <section class="y-card card-hist">
+          <div class="y-card__head">История</div>
+          <div class="y-card__body">
+            <ul class="y-timeline">
+              <li class="y-timeline__item">
+                <span class="y-timeline__dot" data-tone="accent"><svg><use href="#i-check"/></svg></span>
+                <div class="y-timeline__head"><b>Иванов Алексей</b> открыл запись</div>
+                <div class="y-timeline__time">Только что</div>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </div>
+      <div class="y-actionbar" id="sl-savebar" hidden>
+        <button class="y-btn y-btn--primary" type="button" id="sl-save">Сохранить</button>
+        <button class="y-btn y-btn--ghost" type="button" id="sl-cancel">Отменить</button>
+        <span class="y-actionbar__info">Есть несохранённые правки</span>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // Переключатель темы
+    const themeToggle = document.getElementById('theme-toggle');
+    if (matchMedia('(prefers-color-scheme: dark)').matches) {
+      document.documentElement.dataset.theme = 'dark';
+      themeToggle.checked = true;
+    }
+    themeToggle.addEventListener('change', () => {
+      document.documentElement.dataset.theme = themeToggle.checked ? 'dark' : 'light';
+    });
+
+    // Слайдер справа
+    const slider = document.getElementById('demo-slider');
+    const sliderTitle = document.getElementById('slider-title');
+    const slName = document.getElementById('sl-name');
+    const slSavebar = document.getElementById('sl-savebar');
+    function openSlider(title) {
+      sliderTitle.textContent = title;
+      slName.value = title;
+      slSavebar.hidden = true;
+      slider.showModal();
+    }
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-open-slider]');
+      if (btn) openSlider(btn.dataset.openSlider);
+    });
+    slider.addEventListener('input', () => { slSavebar.hidden = false; });
+    document.getElementById('sl-save').addEventListener('click', () => { slSavebar.hidden = true; window.Y?.toast('Сохранено', { tone: 'success' }); });
+    document.getElementById('sl-cancel').addEventListener('click', () => { slSavebar.hidden = true; });
+
+    // Паттерн 1: фильтрация, чекбоксы и меню
+    const p1Table = document.getElementById('p1-table');
+    const p1All = document.getElementById('p1-all');
+    const p1Bulk = document.getElementById('p1-bulk');
+    const p1Count = document.getElementById('p1-count');
+    function syncP1() {
+      const rows = [...p1Table.querySelectorAll('tbody tr')].filter((r) => !r.hidden);
+      const checked = rows.filter((r) => r.querySelector('.p1-chk')?.checked);
+      p1Table.querySelectorAll('tbody tr').forEach((r) => r.setAttribute('aria-selected', String(!!r.querySelector('.p1-chk')?.checked)));
+      p1All.checked = rows.length > 0 && checked.length === rows.length;
+      p1All.indeterminate = checked.length > 0 && checked.length < rows.length;
+      p1Count.textContent = String(checked.length);
+      p1Bulk.hidden = checked.length === 0;
+    }
+    p1All.addEventListener('change', () => { p1Table.querySelectorAll('.p1-chk').forEach((c) => { c.checked = p1All.checked; }); syncP1(); });
+    p1Table.addEventListener('change', (e) => { if (e.target.matches('.p1-chk')) syncP1(); });
+    document.getElementById('p1-clear').addEventListener('click', () => { p1Table.querySelectorAll('.p1-chk').forEach((c) => { c.checked = false; }); syncP1(); });
+    document.getElementById('p1-apply').addEventListener('click', () => { window.Y?.toast('Действие применено к выбранным строкам', { tone: 'success' }); });
+    p1Table.querySelector('tbody').addEventListener('click', (e) => {
+      if (e.target.closest('input, button, a')) return;
+      const tr = e.target.closest('tr');
+      if (tr) openSlider(tr.dataset.title || 'Сделка');
+    });
+    p1Table.addEventListener('y-menu', (e) => {
+      const act = typeof e.detail === 'string' ? e.detail : e.detail?.value;
+      const tr = e.target.closest('tr');
+      if (act === 'open' && tr) openSlider(tr.dataset.title || 'Сделка');
+      if (act === 'copy') window.Y?.toast('Сделка продублирована');
+      if (act === 'delete') window.Y?.toast('Перемещено в корзину', { tone: 'success' });
+    });
+    const filterP1 = () => {
+      const q = document.getElementById('p1-q').value.trim().toLowerCase();
+      const st = document.getElementById('p1-stage').value;
+      p1Table.querySelectorAll('tbody tr').forEach((r) => {
+        const okQ = !q || r.textContent.toLowerCase().includes(q);
+        const okS = !st || r.dataset.stage === st;
+        r.hidden = !(okQ && okS);
+      });
+      syncP1();
+    };
+    document.getElementById('p1-q').addEventListener('input', filterP1);
+    document.getElementById('p1-stage').addEventListener('change', filterP1);
+
+    // Паттерн 2: путь стадий и контекстное сохранение
+    const p2Init = { title: 'Поставка оборудования', sum: '245000', date: '2026-12-25', owner: 'e1' };
+    const p2Draft = {};
+    const syncP2 = () => {
+      const n = Object.keys(p2Draft).length;
+      document.getElementById('p2-dirty').textContent = String(n);
+      document.getElementById('p2-savebar').hidden = n === 0;
+    };
+    document.querySelectorAll('[data-p2]').forEach((el) => {
+      const onEdit = () => {
+        const k = el.dataset.p2;
+        if (el.value === p2Init[k]) delete p2Draft[k]; else p2Draft[k] = el.value;
+        syncP2();
+      };
+      el.addEventListener('input', onEdit);
+      el.addEventListener('change', onEdit);
+    });
+    document.getElementById('p2-cancel').addEventListener('click', () => {
+      document.querySelectorAll('[data-p2]').forEach((el) => { el.value = p2Init[el.dataset.p2]; });
+      Object.keys(p2Draft).forEach((k) => delete p2Draft[k]);
+      syncP2();
+    });
+    document.getElementById('p2-save').addEventListener('click', () => {
+      Object.assign(p2Init, p2Draft);
+      Object.keys(p2Draft).forEach((k) => delete p2Draft[k]);
+      syncP2();
+      window.Y?.toast('Карточка сохранена', { tone: 'success' });
+    });
+    const p2Stages = [...document.querySelectorAll('#p2-path .y-path__stage')];
+    p2Stages.forEach((btn, idx) => btn.addEventListener('click', () => {
+      p2Stages.forEach((s, i) => {
+        s.removeAttribute('aria-current');
+        s.removeAttribute('data-state');
+        if (i < idx) s.dataset.state = 'done';
+        else if (i === idx) { if (i === p2Stages.length - 1) s.dataset.state = 'won'; else s.setAttribute('aria-current', 'step'); }
+      });
+      document.getElementById('p2-badge').textContent = btn.dataset.label;
+      p2Draft.stage = btn.dataset.label;
+      syncP2();
+    }));
+
+    // Паттерн 3: вложенная таблица товаров
+    const fmt = (n) => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
+    const p3Body = document.querySelector('#p3-table tbody');
+    const p3Bar = document.getElementById('p3-savebar');
+    function recalcP3(markDirty) {
+      let base = 0, disc = 0;
+      const rows = [...p3Body.querySelectorAll('tr')];
+      rows.forEach((tr) => {
+        const q = Math.max(1, Number(tr.querySelector('.p3-qty')?.value || 1));
+        const p = Number(tr.dataset.price || 0);
+        const d = Number(tr.dataset.disc || 0);
+        const rowBase = q * p;
+        const rowDisc = rowBase * d / 100;
+        base += rowBase; disc += rowDisc;
+        tr.querySelector('.p3-sum').innerHTML = `<b>${fmt(rowBase - rowDisc)}</b>`;
+      });
+      document.getElementById('p3-cnt').textContent = `${rows.length} позиций`;
+      document.getElementById('p3-base').textContent = fmt(base);
+      document.getElementById('p3-disc').textContent = disc ? `−${fmt(disc)}` : '0 ₽';
+      document.getElementById('p3-total').textContent = fmt(base - disc);
+      if (markDirty) p3Bar.hidden = false;
+    }
+    p3Body.addEventListener('input', (e) => { if (e.target.matches('.p3-qty')) recalcP3(true); });
+    p3Body.addEventListener('click', (e) => {
+      if (e.target.closest('.p3-del')) { e.target.closest('tr').remove(); recalcP3(true); }
+    });
+    document.getElementById('p3-add').addEventListener('click', () => {
+      const tr = document.createElement('tr');
+      tr.dataset.price = '3500'; tr.dataset.disc = '0';
+      tr.innerHTML = '<td>Дополнительная услуга</td><td class="y-num"><input class="y-input y-input--sm goods-qty y-num p3-qty" type="number" min="1" value="1"></td><td class="y-num">3 500 ₽</td><td class="y-num"><span class="y-muted">—</span></td><td class="y-num p3-sum"><b>3 500 ₽</b></td><td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm p3-del" type="button" aria-label="Убрать"><svg class="y-icon"><use href="#i-trash-2"/></svg></button></td>';
+      p3Body.appendChild(tr);
+      recalcP3(true);
+    });
+    document.getElementById('p3-promo-btn').addEventListener('click', () => {
+      const inp = document.getElementById('p3-promo');
+      const code = inp.value.trim().toUpperCase();
+      if (!code) return;
+      const tag = document.createElement('span');
+      tag.className = 'y-tag'; tag.dataset.c = '4';
+      tag.innerHTML = `Промокод ${code} <button class="y-tag__x" type="button" aria-label="Снять">×</button>`;
+      document.getElementById('p3-tags').appendChild(tag);
+      inp.value = '';
+      p3Bar.hidden = false;
+    });
+    document.getElementById('p3-tags').addEventListener('click', (e) => {
+      if (e.target.matches('.y-tag__x')) { e.target.closest('.y-tag').remove(); p3Bar.hidden = false; }
+    });
+    document.getElementById('p3-save').addEventListener('click', () => { p3Bar.hidden = true; window.Y?.toast('Позиции сохранены', { tone: 'success' }); });
+    document.getElementById('p3-cancel').addEventListener('click', () => { p3Bar.hidden = true; });
+
+    // Паттерн 4: переключение шахматка / месяц
+    const p4Mode = document.getElementById('p4-mode');
+    p4Mode.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cal]');
+      if (!b) return;
+      p4Mode.querySelectorAll('[data-cal]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      document.getElementById('p4-sched').hidden = b.dataset.cal !== 'sched';
+      document.getElementById('p4-month').hidden = b.dataset.cal !== 'month';
+    });
+
+    // Паттерн 5: добавление / удаление условий
+    const p5Conds = document.getElementById('p5-conds');
+    p5Conds.addEventListener('click', (e) => {
+      if (e.target.closest('.p5-del') && p5Conds.querySelectorAll('.cond-row').length > 1) e.target.closest('.cond-row').remove();
+    });
+    document.getElementById('p5-add-cond').addEventListener('click', () => {
+      const row = document.createElement('div');
+      row.className = 'cond-row';
+      row.innerHTML = '<select class="y-select" aria-label="Поле"><option>Сумма сделки</option><option selected>День недели</option><option>Сегмент клиента</option></select><select class="y-select" aria-label="Оператор"><option selected>в списке</option><option>=</option><option>≠</option></select><div class="cond-val"><input class="y-input" value="Сб, Вс" aria-label="Значение"></div><button class="y-btn y-btn--ghost y-btn--icon p5-del" type="button" aria-label="Убрать"><svg class="y-icon"><use href="#i-x"/></svg></button>';
+      p5Conds.appendChild(row);
+    });
+  </script>
+</body>
+</html>

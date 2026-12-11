@@ -3,7 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>Плюс один</title>
+<!-- Ранний фон и тема до загрузки CSS/JS: без белой вспышки при F5 (CSP запрещает inline-скрипты, поэтому внешний ./theme-init.js). -->
+<script src="./theme-init.js"></script>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #121620; }
+  html[data-theme="dark"], html[data-theme="dark"] body { background: #141414; color: #eeece9; color-scheme: dark; }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme]), html:not([data-theme]) body { background: #141414; color: #eeece9; color-scheme: dark; }
+  }
+</style>
 <!-- Кит шаблона (кит 2, 06-ui-kit2.md): переменные, элементы и поведение лежат внутри шаблона (Ин-104).
      Тот же кит шаблон отдаёт экранам приложений (shell.kit), поэтому main и приложения выглядят одинаково. -->
 <link rel="stylesheet" href="./kit/tokens.css">

@@ -356,7 +356,7 @@ function RelatedSection({ rec, other, f }: { rec: Rec; other: ObjectM; f: FieldM
     call<ListOut>('POST', `/objects/${other.key}/records/query`, { body: { where: [{ field: f.id, op: 'eq', value: rec.id }], limit: 20, fields: cols.map((x) => x.id) } })
       .then(setData, (e) => setErr(errorText(e)));
   }, [rec.id, rec.version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const add = () => navigate(`/o/${other.key}?rec=new&f.${encodeURIComponent(f.id)}=${rec.id}`);
+  const add = () => navigate(`/o/${encodeURIComponent(other.key)}?rec=new&f.${encodeURIComponent(f.id)}=${rec.id}`);
   return (
     <section className="sec">
       <h2>{other.title} · {f.title}</h2>

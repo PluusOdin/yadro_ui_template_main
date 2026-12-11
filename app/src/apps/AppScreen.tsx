@@ -36,10 +36,12 @@ function screenItem(a: AppMenu, file: string, hash: string): MenuItem | undefine
 export function AppScreen({ code, file, hash }: { code: string; file: string; hash: string }) {
   const app = useApp();
   const a = app.apps.find((x) => x.code === code);
-  // Режим — по адресу открытия: внутренние переходы экрана (yadro.path) и «Назад» его не меняют.
+  // Режим — по адресу открытия: внутренние переходы экрана (yadro.path) и «Назад» его не меняют;
+  // крошки и заголовок — по текущему hash, чтобы обновлялись при переходах между пунктами одного приложения.
   const [first, setFirst] = useState(hash);
-  const item = a ? screenItem(a, file, first) : undefined;
-  const mode = item?.mode === 'fill' ? 'fill' : 'auto';
+  const modeItem = a ? screenItem(a, file, first) : undefined;
+  const item = a ? screenItem(a, file, hash) : undefined;
+  const mode = modeItem?.mode === 'fill' ? 'fill' : 'auto';
   const box = useRef<HTMLDivElement>(null);
   const screen = useRef<MountedScreen | null>(null);
   const shown = useRef(hash);

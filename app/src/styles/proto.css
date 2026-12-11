@@ -39,9 +39,12 @@
 .appsub .nav { min-height: 36px; padding: 8px 10px; font-size: 13.5px; }
 .chside { display: flex; flex-direction: column; min-height: 0; }
 
-/* Шапка: у «Чатов» её нет — лента на всю высоту, как в прототипе (кнопка меню на телефоне остаётся). */
+/* Шапка: у «Чатов» и fill-экранов на ПК её нет; на телефоне для fill-экранов остаётся компактная шапка с бургером и заголовком. */
 .top.bare { display: none; }
-@media (max-width: 760px) { .top.bare { display: flex; min-height: 48px; border-bottom: 0; } .top.bare .crumbs { visibility: hidden; } }
+@media (max-width: 760px) {
+  .top.bare { display: flex; min-height: 48px; padding: 6px 16px; }
+  .top.bare:not(.nochrome) + .content.fill, .top.bare:not(.nochrome) ~ .content.fill { height: calc(100vh - 48px); height: calc(100dvh - 48px); }
+}
 .content.fill:has(.chview) { padding: 0; }
 .chview { height: 100%; min-height: 100dvh; display: flex; flex-direction: column; }
 

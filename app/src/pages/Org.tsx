@@ -70,7 +70,7 @@ export function Employees() {
     <Layout crumbs={[{ title: 'Сотрудники' }]} actions={canCreate && <button className="btn pri" onClick={() => setQuery({ rec: 'new' })}><UserPlus /><span className="bt">Сотрудник</span></button>}>
       <div className="org">
         <div className="filters">
-          <input type="search" placeholder={`Поиск: имя, должность, подразделение${app.object('employee')?.fields.some((f) => f.id === 'email') ? ', e-mail' : ''}`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск сотрудников" />
+          <input type="search" placeholder={`Поиск: имя, должность, подразделение${app.object('employee')?.fields.some((f) => !f.deleted && f.id === 'email') ? ', e-mail' : ''}`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск сотрудников" />
           <select className="y-select" value={dep} onChange={(e) => setDep(e.target.value)} aria-label="Подразделение">
             <option value="">Все подразделения</option>
             {deps.map((d) => <option key={d.id} value={d.id}>{str(d.values.title)}</option>)}

@@ -46,9 +46,9 @@ function Pages() {
     return <ObjectPage key={key} objectKey={key} />;
   }
   if ((m = /^\/r\/([0-9a-f-]{36})$/i.exec(path))) return <RecordPage id={m[1] as string} />;
-  if ((m = /^\/a\/([a-z][a-z0-9]{1,15})\/(.*)$/.exec(path))) {
-    let file: string;
-    try { file = decodeURIComponent(m[2] as string); } catch { file = ''; }
+  if ((m = /^\/a\/([a-z][a-z0-9]{1,15})(?:\/(.*))?$/.exec(path))) {
+    let file = '';
+    try { file = decodeURIComponent(m[2] ?? ''); } catch { file = ''; }
     return <AppScreen key={`${m[1]}/${file}`} code={m[1] as string} file={file} hash={hash} />;
   }
   return <Missing title="Нет такой страницы" text={path} />;

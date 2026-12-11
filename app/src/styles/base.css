@@ -16,21 +16,23 @@
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+html { background: var(--bg); color: var(--fg); }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--f-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: var(--accent); }
-input, select, textarea {
+/* Голые поля шаблона — в :where(...) и без элементов кита (.y-*), чтобы не перебивать .y-switch / .y-check / .y-input / .y-select. */
+:where(input:not([class^="y-"]):not([class*=" y-"]), select:not([class^="y-"]):not([class*=" y-"]), textarea:not([class^="y-"]):not([class*=" y-"])) {
   font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; width: 100%;
 }
-select {
+:where(select:not([class^="y-"]):not([class*=" y-"])) {
   -webkit-appearance: none; appearance: none; padding-right: 34px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a8f99' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 10px center; background-size: 16px;
 }
-textarea { resize: vertical; min-height: 80px; }
-input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-input[disabled], select[disabled], textarea[disabled] { background: var(--seg); color: var(--muted); }
-input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+:where(textarea:not([class^="y-"]):not([class*=" y-"])) { resize: vertical; min-height: 80px; }
+:where(input:not([class^="y-"]):not([class*=" y-"]):focus, select:not([class^="y-"]):not([class*=" y-"]):focus, textarea:not([class^="y-"]):not([class*=" y-"]):focus, button:not([class^="y-"]):not([class*=" y-"]):focus-visible, a:not([class^="y-"]):not([class*=" y-"]):focus-visible, [tabindex]:not([class^="y-"]):not([class*=" y-"]):focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+:where(input[disabled]:not([class^="y-"]):not([class*=" y-"]), select[disabled]:not([class^="y-"]):not([class*=" y-"]), textarea[disabled]:not([class^="y-"]):not([class*=" y-"])) { background: var(--seg); color: var(--muted); }
+:where(input[type="checkbox"]:not([class^="y-"]):not([class*=" y-"])) { width: auto; accent-color: var(--accent); }
 h1 { font-size: 20px; margin: 0; font-weight: 600; }
 h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .muted { color: var(--muted); }
@@ -160,7 +162,7 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .money { display: grid; grid-template-columns: 1fr 96px; gap: 6px; }
 .addr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .switch { display: inline-flex; align-items: center; gap: 8px; color: var(--fg); }
-.switch input { width: auto; }
+:where(.switch input:not([class^="y-"]):not([class*=" y-"])) { width: auto; }
 .pick { position: relative; }
 .pick .res { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); max-height: 260px; overflow: auto; margin-top: 4px; }
 .pick .res button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 12px; font-size: 14px; }

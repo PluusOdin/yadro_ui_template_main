@@ -18,7 +18,7 @@ export interface Settings {
   hidden?: string[];
   /** Последний открытый вид объекта. */
   lastView?: Record<string, string>;
-  /** Раскрытые разделы меню: приложения, «Справочники». */
+  /** Раскрытые разделы меню (Оргструктура, приложения). */
   open?: Record<string, boolean>;
 }
 const READ_ONLY = ['theme', 'timezone'] as const;
