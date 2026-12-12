@@ -25,14 +25,14 @@ export function noteLink(x: RecordOut, me: Me, object: (key: string) => ObjectM 
 
 /**
  * Свойства ссылки: отметить прочитанным и перейти. В «Настройку» ядра — полный переход страницы, поэтому сначала
- * дождаться отметки, иначе запрос оборвётся.
+ * дождаться отметки, иначе запрос оборвётся; в новой вкладке — отметить сразу, страница остаётся.
  */
 export function noteLinkProps(link: NoteLink, mark: () => Promise<void>): ReturnType<typeof linkProps> & { onClickCapture?: () => void } {
   if (!link.to.startsWith('/config_core/')) return { ...linkProps(link.to), onClickCapture: () => void mark() };
   return {
     href: link.to,
     onClick: (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || (e.button ?? 0) !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || (e.button ?? 0) !== 0) { void mark(); return; }
       e.preventDefault();
       void mark().then(() => navigate(link.to));
     },

@@ -316,7 +316,12 @@ test('уведомления: ссылки служебных уведомлен
   assert.equal(await it('Служебное без страницы').getByRole('link').count(), 0, 'не объект данных — без «Открыть запись»');
   await it('Срок вашей учётки').getByRole('link', { name: 'Открыть аккаунт' }).click();
   await page.waitForURL((u) => u.pathname.startsWith('/config_core/settings/account'));
-  // Интерфейс ядра — те же ссылки (уведомление о своей учётке уже прочитано переходом).
+  // Переход в настройку ядра — только после отметки «прочитано» (полный переход оборвал бы запрос).
+  const own = await stand.db.call('POST', '/objects/notification/records/query', {
+    cookie: stand.admin, body: { where: [{ field: 'text', op: 'eq', value: 'Срок вашей учётки заканчивается' }], fields: ['read'] },
+  });
+  assert.equal(own.json.items[0]?.values.read, true, 'уведомление прочитано до перехода');
+  // Интерфейс ядра — те же ссылки.
   await page.goto(`${stand.origin}/config_core/notifications`);
   await page.getByRole('tab', { name: 'Все' }).click();
   const card = (text: string) => page.locator('.y-card', { hasText: text });
@@ -325,9 +330,11 @@ test('уведомления: ссылки служебных уведомлен
   assert.equal(await card('Служебное без страницы').getByRole('link').count(), 0);
 
   const none = { read: 'none', create: 'none', update: 'none', delete: 'none' } as const;
-  const was = await patchRule(stand, stand.admin, 'Менеджеры', 'notification', none);
-  const wasEmployees = await patchRule(stand, stand.admin, 'Сотрудники', 'notification', none);
+  // Вернуть в finally только то, что успели поменять.
+  const restore: [string, Awaited<ReturnType<typeof patchRule>>][] = [];
   try {
+    restore.push(['Менеджеры', await patchRule(stand, stand.admin, 'Менеджеры', 'notification', none)]);
+    restore.push(['Сотрудники', await patchRule(stand, stand.admin, 'Сотрудники', 'notification', none)]);
     const asked: string[] = [];
     page.on('request', (r) => { if (r.url().includes('/objects/notification/')) asked.push(r.url()); });
     await page.goto(`${stand.origin}/`);
@@ -349,8 +356,7 @@ test('уведомления: ссылки служебных уведомлен
     await k.ctx.close();
     assert.deepEqual(asked, [], 'ни шаблон, ни ядро не спрашивают «Уведомления»');
   } finally {
-    await patchRule(stand, stand.admin, 'Сотрудники', 'notification', wasEmployees);
-    await patchRule(stand, stand.admin, 'Менеджеры', 'notification', was);
+    for (const [role, was] of restore.reverse()) await patchRule(stand, stand.admin, role, 'notification', was);
   }
   await ctx.close();
 });
