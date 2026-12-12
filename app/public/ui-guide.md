@@ -11,6 +11,7 @@
 1. **Манифест приложения (`manifest.json`):**
    - Указывайте `"ui": { "entry": "index.html", "menu": [...], "kit": { "version": 2, "default": "full" } }`.
    - Для рабочих экранов (списки, доски, шахматки, справочники) ставьте `"mode": "fill"` — экран занимает всю рабочую область без двойной прокрутки и лишней рамки.
+   - **Одна шапка на телефоне (`"mobileBack": true`):** для `fill`-экранов с собственной `.y-page-header` добавляйте в `ui` манифеста `"mobileBack": true` и ставьте слева в `.y-page-header` кнопку `<button class="y-btn y-btn--ghost y-btn--icon y-page-header__back" type="button" aria-label="Меню">…</button>` со стрелкой `←`. На ПК она скрыта, на телефоне открывает меню Main (`y.navigate('/a/main/menu')`) или ведёт на уровень выше, а Main не рисует вторую шапку сверху.
    - **Справочники** не выносятся в левое меню Main отдельным системным списком объектов: прикладные разделы попадают в меню только через `ui.menu` приложения.
    - **Иконки пунктов меню (`icon`):** имя Lucide (`users`, `kanban`, `package`, `percent`, `calendar-range`, `calendar-clock`, `wallet`, `receipt`, `file-text`, `building-2`, `handshake`, `house`, `settings`, `bar-chart-3`, `table-2`, `list`, `tag`, `tags`, `truck`, `store`, `warehouse`, `sparkles` и др.) или файл `.svg`/`.png` внутри `ui/`.
 2. **HTML-каркас экрана (`ui/index.html`):**

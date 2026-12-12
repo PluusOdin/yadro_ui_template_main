@@ -46,6 +46,7 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
   const screen = useRef<MountedScreen | null>(null);
   const shown = useRef(hash);
   const [err, setErr] = useState<string | null>(null);
+  const [openTick, setOpenTick] = useState(0);
   const { toast } = app;
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
       m = shell.mountScreen(el, {
         app: code, file, path: hash, mode, title: item?.title ?? a?.title ?? code,
         onPath: (p) => { shown.current = p; recordLocation(`/a/${code}/${file}#${encodeURI(p)}`); },
-        onNavigate: (p) => { void navigate(p); },
+        onNavigate: (p) => { if (p === '/a/main/menu') setOpenTick((n) => n + 1); else void navigate(p); },
         onOpen: (id) => { void navigate(`/r/${id}`); },
         onToast: (t, kind) => toast(t, kind === 'error'),
         onError: (c, reason) => setErr(reason === 'paused' ? 'Приложение на паузе: экран недоступен.' : c === 'not_found' ? 'Нет такого приложения или у него нет экранов.' : `Экран не открылся: ${c}`),
@@ -84,8 +85,10 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
   }, [hash]);
 
   const crumbs = [{ title: a?.title ?? code }, ...(item && item.title !== a?.title ? [{ title: item.title }] : [])];
+  // Подсказка ui.mobileBack (Пр-79): приложение само рисует «←» в .y-page-header на телефоне — Main не дублирует шапку.
+  const mobileBack = (a?.ui as { mobileBack?: boolean } | null | undefined)?.mobileBack === true;
   return (
-    <Layout crumbs={crumbs} fill={mode === 'fill'} bare={mode === 'fill'}>
+    <Layout crumbs={crumbs} fill={mode === 'fill'} bare={mode === 'fill'} nochrome={mode === 'fill' && mobileBack && !err} openTick={openTick}>
       {err && <div className="note warn" role="alert">{err}</div>}
       <div ref={box} className={`screen${mode === 'fill' ? ' fill' : ''}`} hidden={!!err} />
     </Layout>

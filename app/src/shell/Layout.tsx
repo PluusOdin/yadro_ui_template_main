@@ -18,7 +18,7 @@ export interface Crumb { title: string; to?: string }
 export const LOGO = './brand/logo.svg';
 export const BRAND = 'Плюс один';
 
-export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean; bare?: boolean }) {
+export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTick }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean; bare?: boolean; nochrome?: boolean; openTick?: number }) {
   const app = useApp();
   const { me, apps, settings, saveSettings } = app;
   const route = useRoute();
@@ -34,6 +34,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
     return () => q.removeEventListener('change', on);
   }, []);
   useEffect(() => { setOpen(false); }, [route.raw]);
+  useEffect(() => { if (openTick) setOpen(true); }, [openTick]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
@@ -110,7 +111,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
         )}
       </aside>
       <div className="main">
-        <header className={`top${bare ? ' bare' : ''}${chats ? ' nochrome' : ''}`}>
+        <header className={`top${bare ? ' bare' : ''}${chats || nochrome ? ' nochrome' : ''}`}>
           <button className="btn icon ghost burger" aria-label={back ? 'Назад' : 'Меню'} onClick={() => (back ? void navigate(back) : setOpen(true))}><ArrowLeft /></button>
           <nav className="crumbs" aria-label="Путь">
             {crumbs.map((c, i) => (

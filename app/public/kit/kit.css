@@ -64,9 +64,15 @@
 /* шапка страницы */
 .y-page-header { display: flex; align-items: center; gap: var(--y-space-300); min-height: 64px; padding: 0 var(--y-space-600);
   border-bottom: 1px solid var(--y-color-border); background: var(--y-color-bg-canvas); flex-wrap: wrap; }
+.y-page-header > .y-page-header__back { display: none; flex: none; margin-left: calc(-1 * var(--y-space-150)); }
 .y-page-header__title { font-size: var(--y-font-size-xl); font-weight: var(--y-font-weight-semibold); margin: 0; }
 .y-page-header__meta { color: var(--y-color-text-muted); font-size: var(--y-font-size-md); }
 .y-page { padding: var(--y-space-600); display: flex; flex-direction: column; gap: var(--y-space-600); }
+@media (max-width: 760px) {
+  .y-page-header { padding: 0 var(--y-space-400); gap: var(--y-space-200); }
+  .y-page-header > .y-page-header__back { display: inline-flex; }
+  .y-page { padding: var(--y-space-400); gap: var(--y-space-400); }
+}
 
 /* ════ 2. Действия ══════════════════════════════════════════════════════════ */
 .y-btn { --y-btn-bg: var(--y-color-bg-canvas); --y-btn-fg: var(--y-color-text); --y-btn-border: var(--y-color-border); --y-btn-hover: var(--y-color-bg-hover);
@@ -332,8 +338,13 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 .y-card--interactive:focus-visible { outline: var(--y-focus-width) solid var(--y-color-focus); }
 
 /* таблица данных */
-.y-table-wrap { overflow: auto; border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); background: var(--y-color-bg-surface); }
+.y-table-wrap { overflow: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); background: var(--y-color-bg-surface); }
 .y-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--y-font-size-base); }
+/* Многоколоночные таблицы не сжимаются на телефоне — прокручиваются вбок внутри .y-table-wrap (:where — легко перебить классом приложения). */
+:where(.y-table-wrap > .y-table:has(thead tr > :nth-child(4))) { min-width: 560px; }
+:where(.y-table-wrap > .y-table:has(thead tr > :nth-child(6))) { min-width: 760px; }
+:where(.y-table-wrap > .y-table:has(thead tr > :nth-child(8))) { min-width: 960px; }
+:where(.y-table-wrap > .y-table:has(thead tr > :nth-child(10))) { min-width: 1120px; }
 /* шапка таблицы — цвета самой таблицы, как в таблицах «Плюс один» (07.12.2026) */
 .y-table th { position: sticky; top: 0; z-index: 1; background: var(--y-color-bg-surface); height: var(--y-size-row-head); padding: 0 var(--y-space-300); text-align: left;
   font-size: var(--y-font-size-sm); color: var(--y-color-text-muted); font-weight: var(--y-font-weight-medium); border-bottom: 1px solid var(--y-color-border); white-space: nowrap; }
