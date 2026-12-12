@@ -3,7 +3,7 @@
 // (Оргструктура и активные приложения со своими экранами; справочники в левое меню не выносятся); шестерёнка —
 // «Настройка» ядра у каждого сотрудника (первый раздел — «Аккаунт», Ин-106); внизу (кроме «Чатов») аватар, имя и «Выйти».
 // Шапка 64 px — заголовок и действия. Объекты и записи по-прежнему открываются по адресам /o/, /r/ (Ин-63).
-import { ChevronDown, ChevronRight, LogOut, Menu, Network, Settings, Shield, Users } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, LogOut, Network, Settings, Shield, Users } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { shell } from '../bridge.ts';
 import { ChatList, chatsApp } from '../chats/Chats.tsx';
@@ -24,8 +24,8 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
   const route = useRoute();
   const [open, setOpen] = useState(false);
   const myPhoto = useMyPhoto();
-  // Телефон: в «Чатах» без открытого чата список занимает весь экран (как в Telegram), шапки нет — назад из чата
-  // ведёт стрелка в самом чате.
+  // Телефон — как в «Настройках» и «Чатах» (по-телеграмному): меню на весь экран; вход на «/» начинается с меню;
+  // в «Чатах» без открытого чата список занимает весь экран; слева сверху «←»: первый уровень → меню, глубже → назад.
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
   useEffect(() => {
     const q = window.matchMedia('(max-width: 760px)');
@@ -33,6 +33,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
     q.addEventListener('change', on);
     return () => q.removeEventListener('change', on);
   }, []);
+  useEffect(() => { setOpen(false); }, [route.raw]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
@@ -41,6 +42,9 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
   }, [open]);
   const chats = route.path === '/chats';
   const listOnly = chats && phone && !route.hash.replace(/^\//, '');
+  const rootMenu = !chats && phone && route.path === '/' && !route.query.get('rec');
+  const fullMenu = listOnly || rootMenu;
+  const back = crumbs.length > 1 ? crumbs[crumbs.length - 2]?.to : undefined;
   const isOpen = (k: string, dflt: boolean) => settings.open?.[k] ?? dflt;
   const toggle = (k: string, dflt: boolean) => saveSettings({ open: { ...(settings.open ?? {}), [k]: !isOpen(k, dflt) } });
   const close = () => setOpen(false);
@@ -67,8 +71,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
 
   return (
     <div className="app">
-      {open && !listOnly && <div className="scrim" onClick={close} />}
-      <aside className={`side${open || listOnly ? ' open' : ''}${listOnly ? ' full' : ''}`} aria-label="Меню">
+      <aside className={`side${open || fullMenu ? ' open' : ''}${fullMenu ? ' full' : ''}`} aria-label="Меню">
         <div className="sw">
           <div className="seg" role="tablist" aria-label="Меню или чаты">
             <button role="tab" aria-selected={!chats} className={chats ? '' : 'on'} onClick={() => { if (chats) void navigate('/'); }}>Меню</button>
@@ -108,7 +111,7 @@ export function Layout({ crumbs, actions, children, fill, bare }: { crumbs: Crum
       </aside>
       <div className="main">
         <header className={`top${bare ? ' bare' : ''}${chats ? ' nochrome' : ''}`}>
-          <button className="btn icon ghost burger" aria-label="Меню" onClick={() => setOpen(true)}><Menu /></button>
+          <button className="btn icon ghost burger" aria-label={back ? 'Назад' : 'Меню'} onClick={() => (back ? void navigate(back) : setOpen(true))}><ArrowLeft /></button>
           <nav className="crumbs" aria-label="Путь">
             {crumbs.map((c, i) => (
               <span key={i} className="crumb">

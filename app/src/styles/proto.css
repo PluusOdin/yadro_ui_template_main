@@ -86,3 +86,7 @@
 .chview .sub { border: 0; margin: 0; padding: 0; color: var(--muted); font-size: 13.5px; }
 .chview .ch-emptyst .sub { max-width: 420px; }
 .top.bare + .content.fill, .top.bare ~ .content.fill { height: 100vh; height: 100dvh; }
+/* Телефон: пункты полноэкранного меню крупнее под палец (как в «Настройках»). */
+@media (max-width: 760px) {
+  .side .nav, .side .appsub .nav { min-height: 44px; font-size: 15px; }
+}
