@@ -74,6 +74,16 @@ async function downloadsInFrame(): Promise<boolean> {
   return /^sandbox [^;]*\ballow-downloads\b/.test(r.headers.get('content-security-policy') ?? '');
 }
 
+/** Уведомления робота «Напомнить» у Иванова — через API под администратором. */
+async function reminders(): Promise<number> {
+  const r = await stand.db.call('POST', '/objects/notification/records/query', {
+    cookie: stand.admin,
+    body: { where: [{ field: 'responsible', op: 'eq', value: stand.db.e.ivanov }, { field: 'text', op: 'eq', value: 'Напоминание по сделке' }], limit: 500, fields: ['text'] },
+  });
+  assert.equal(r.status, 200, r.text);
+  return (r.json.items as unknown[]).length;
+}
+
 /** Вид «Все записи»: свой сохранённый вид другого теста (первый в списке) не должен мешать. */
 async function allRecords(shell: FrameLocator): Promise<void> {
   await shell.getByRole('combobox', { name: 'Вид' }).selectOption({ label: 'Все записи' });
@@ -159,12 +169,22 @@ for (const w of WIDTHS) {
       const card = shell.getByRole('dialog', { name: 'Внедрение CRM' });
       await card.waitFor();
       assert.equal(path(page), `/o/deal?rec=${stand.deals.rollout}`, '/r/<запись> открывает карточку поверх списка');
+      // С ядра 0.27.0 робот создаёт запись «Уведомлений» действием create (шага «Уведомить» нет): текст — как в роботе
+      // стенда ядра, без названия сделки, и без ссылки на запись (у выражений робота нет id записи). Переход к записи —
+      // на уведомлении со ссылкой (объект и запись, как у уведомлений ядра о предложениях ИИ, Ро-27).
+      const linked = `Проверить сделку Внедрение CRM, ${w.width}px`;
+      await stand.db.create('notification', { responsible: stand.db.e.ivanov, text: linked, object: 'deal', record: stand.deals.rollout });
+      const before = await reminders();
       await card.getByRole('button', { name: 'Напомнить' }).click();
       await shell.getByText('«Напомнить» выполнен').waitFor();
+      assert.equal(await reminders(), before + 1, 'нажатие создало одно уведомление Иванову');
       await page.keyboard.press('Escape');
       await shell.getByRole('link', { name: /^Уведомления: \d+$/ }).click();
       assert.equal(path(page), '/notifications');
-      const item = shell.locator('.hist .it', { hasText: 'Напоминание по сделке Внедрение CRM' }).first();
+      const reminder = shell.locator('.hist .it', { hasText: 'Напоминание по сделке' }).first();
+      await reminder.waitFor();
+      assert.equal(await reminder.getByRole('link', { name: 'Открыть запись' }).count(), 0, 'уведомление робота — без ссылки на запись');
+      const item = shell.locator('.hist .it', { hasText: linked });
       await item.waitFor();
       await shot(page, `notifications-light-${w.width}`);
       await item.getByRole('link', { name: 'Открыть запись' }).click();
@@ -252,8 +272,12 @@ for (const w of WIDTHS) {
     test('«Учётная запись» и «Настройка» — страницы ядра; «Выйти» — вход', async () => {
       const { ctx, page } = await context(w.width, w.height);
       let shell = await enter(page, 'ivanov');
-      await menu(shell, w.phone, 'Иванов');
-      await page.waitForURL(/\/account$/);
+      // Пункт учётной записи подписан именем сотрудника — в стенде ядра «Иванов И», поэтому по началу имени. Он ведёт на
+      // /account; с ядра 0.22.0 страница ядра переводит этот адрес в раздел «Аккаунт» настройки (Ин-106) — ждём итоговый
+      // адрес и вкладку.
+      await menu(shell, w.phone, /^Иванов/);
+      await page.waitForURL((u) => u.pathname.startsWith('/config_core/settings/account'));
+      await page.getByRole('tab', { name: 'Профиль' }).waitFor();
       await page.goto(`${stand.origin}/`);
       shell = page.frameLocator('iframe.shell-frame');
       await shell.locator('.app').waitFor();
