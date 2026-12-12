@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { chromium, type Browser, type BrowserContext, type FrameLocator, type Page } from 'playwright';
-import { startTemplateStand } from './stand.ts';
+import { patchRule, startTemplateStand } from './stand.ts';
 
 const SHOTS = join(import.meta.dirname, '..', 'test-results');
 const WIDTHS = [{ name: 'ПК', width: 1280, height: 860, phone: false }, { name: 'телефон', width: 390, height: 844, phone: true }] as const;
@@ -291,6 +291,69 @@ for (const w of WIDTHS) {
     });
   });
 }
+
+// Решения владельца 12.12 (2В, 3А): ссылки служебных уведомлений ядра и страницы без объекта «Уведомления» — в шаблоне
+// и в интерфейсе ядра одинаково. Объекта нет в модели читающего, когда он не поставлен (Д-82, с ядра 0.27.0) или роль
+// его не читает. На стенде ядра объект стоит, а удалить объект ядра нельзя — поэтому правом роли. Интерфейс ядра под
+// сессией с правами настройки получает модель целиком (Иванов), поэтому его страница — под Кузнецовым (без флажков).
+test('уведомления: ссылки служебных уведомлений; без объекта «Уведомления» — без колокольчика и запросов', async () => {
+  const iv = await stand.db.login('ivanov');
+  const me = (await stand.db.call('GET', '/me', { cookie: iv })).json as { participant: string; config: boolean };
+  assert.ok(me.config, 'у Иванова есть вход в настройку — ссылки на неё видны');
+  const roles = (await stand.db.call('GET', '/roles', { cookie: stand.admin })).json as { id: string; title: string }[];
+  const role = roles.find((r) => r.title === 'Менеджеры')?.id;
+  assert.ok(role);
+  const note = (text: string, object: string, record: string) => stand.db.create('notification', { responsible: stand.db.e.ivanov, text, object, record });
+  await note('Срок вашей учётки заканчивается', 'participant', me.participant);
+  await note('Роль «Менеджеры» сужена', 'role', role);
+  await note('Служебное без страницы', 'something_else', stand.deals.rollout);
+
+  const { ctx, page } = await context(1280, 860);
+  const shell = await enter(page, 'ivanov', '/notifications');
+  const it = (text: string) => shell.locator('.hist .it', { hasText: text });
+  await it('Роль «Менеджеры» сужена').getByRole('link', { name: 'Открыть роль' }).waitFor();
+  await it('Служебное без страницы').waitFor();
+  assert.equal(await it('Служебное без страницы').getByRole('link').count(), 0, 'не объект данных — без «Открыть запись»');
+  await it('Срок вашей учётки').getByRole('link', { name: 'Открыть аккаунт' }).click();
+  await page.waitForURL((u) => u.pathname.startsWith('/config_core/settings/account'));
+  // Интерфейс ядра — те же ссылки (уведомление о своей учётке уже прочитано переходом).
+  await page.goto(`${stand.origin}/config_core/notifications`);
+  await page.getByRole('tab', { name: 'Все' }).click();
+  const card = (text: string) => page.locator('.y-card', { hasText: text });
+  await card('Роль «Менеджеры» сужена').getByRole('link', { name: 'Открыть роль' }).waitFor();
+  await card('Срок вашей учётки').getByRole('link', { name: 'Открыть аккаунт' }).waitFor();
+  assert.equal(await card('Служебное без страницы').getByRole('link').count(), 0);
+
+  const none = { read: 'none', create: 'none', update: 'none', delete: 'none' } as const;
+  const was = await patchRule(stand, stand.admin, 'Менеджеры', 'notification', none);
+  const wasEmployees = await patchRule(stand, stand.admin, 'Сотрудники', 'notification', none);
+  try {
+    const asked: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('/objects/notification/')) asked.push(r.url()); });
+    await page.goto(`${stand.origin}/`);
+    const sh = page.frameLocator('iframe.shell-frame');
+    await sh.getByRole('heading', { level: 1 }).waitFor();
+    assert.equal(await sh.getByRole('link', { name: /^Уведомления/ }).count(), 0, 'без колокольчика');
+    assert.equal(await sh.getByRole('region', { name: 'Новые уведомления' }).count(), 0, 'без уведомлений на главной');
+    await page.goto(`${stand.origin}/notifications`);
+    await page.frameLocator('iframe.shell-frame').getByText('объект «Уведомления» не установлен').waitFor();
+    await shot(page, 'notifications-none-light-1280');
+    const k = await context(1280, 860);
+    k.page.on('request', (r) => { if (r.url().includes('/objects/notification/')) asked.push(r.url()); });
+    await k.page.goto(`${stand.origin}/config_core/notifications`);
+    await k.page.getByLabel('Логин').fill('kuznetsov');
+    await k.page.getByLabel('Пароль').fill(stand.password);
+    await k.page.getByRole('button', { name: 'Войти' }).click();
+    await k.page.getByText('объект «Уведомления» не установлен').waitFor();
+    assert.equal(await k.page.getByRole('tab', { name: 'Непрочитанные' }).count(), 0);
+    await k.ctx.close();
+    assert.deepEqual(asked, [], 'ни шаблон, ни ядро не спрашивают «Уведомления»');
+  } finally {
+    await patchRule(stand, stand.admin, 'Сотрудники', 'notification', wasEmployees);
+    await patchRule(stand, stand.admin, 'Менеджеры', 'notification', was);
+  }
+  await ctx.close();
+});
 
 test('страницы без ошибок и внешних адресов', () => {
   writeFileSync(join(SHOTS, 'errors.txt'), errors.join('\n'));

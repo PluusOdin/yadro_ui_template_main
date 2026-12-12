@@ -18,7 +18,7 @@ export const BRAND = 'Плюс один';
 
 export function Layout({ crumbs, actions, children, fill }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean }) {
   const app = useApp();
-  const { me, model, apps, settings, saveSettings, unread } = app;
+  const { me, model, apps, settings, saveSettings, unread, notifications } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
   const [tune, setTune] = useState(false);
@@ -96,9 +96,9 @@ export function Layout({ crumbs, actions, children, fill }: { crumbs: Crumb[]; a
           </nav>
           <div className="sp" />
           {actions}
-          <a className={`btn icon ghost bell${route.path === '/notifications' ? ' on' : ''}`} aria-label={unread ? `Уведомления: ${unread}` : 'Уведомления'} title="Уведомления" {...linkProps('/notifications')}>
+          {notifications && <a className={`btn icon ghost bell${route.path === '/notifications' ? ' on' : ''}`} aria-label={unread ? `Уведомления: ${unread}` : 'Уведомления'} title="Уведомления" {...linkProps('/notifications')}>
             <Bell />{unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
-          </a>
+          </a>}
         </header>
         <main className={`content${fill ? ' fill' : ''}`}>{children}</main>
       </div>

@@ -47,6 +47,8 @@ interface Ctx {
   settings: Settings;
   saveSettings(patch: Partial<Settings>): void;
   apps: AppMenu[];
+  /** Объект «Уведомления» есть в модели: с ядра 0.27.0 он ставится по требованию (Д-82) — без него колокольчика нет. */
+  notifications: boolean;
   unread: number;
   refreshUnread(): void;
   toast(text: string, bad?: boolean, action?: ToastAction): void;
@@ -64,6 +66,9 @@ export const useApp = (): Ctx => {
   if (!c) throw new Error('Нет контекста приложения');
   return c;
 };
+
+/** Есть ли в модели объект ядра «Уведомления» (Д-82, Ин-10) — как в интерфейсе ядра. */
+export const hasNotifications = (m: ModelM | null): boolean => !!m?.objects.some((o) => o.coreType === 'notification' && o.owner === 'core' && !o.deleted);
 
 /** Условие «мои непрочитанные» (Ин-10). */
 export const unreadWhere = (employee: string) => [{ field: 'read', op: 'eq', value: false }, { field: 'responsible', op: 'eq', value: employee }];
@@ -134,8 +139,11 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   const loadModel = useCallback(async () => { setModel(await call<ModelM>('GET', '/model')); }, []);
   const loadApps = useCallback(() => call<{ items: AppMenu[] }>('GET', '/apps').then((r) => setApps(r.items), () => setApps([])), []);
   // Только свои уведомления (Ин-10): адресат — запись «Сотрудники» вошедшего.
+  const notifications = hasNotifications(model);
+  const notifRef = useRef(false);
+  notifRef.current = notifications;
   const refreshUnread = useCallback(() => {
-    if (!me.employee) { setUnread(0); return; }
+    if (!me.employee || !notifRef.current) { setUnread(0); return; }
     call<{ count?: number }>('POST', '/objects/notification/records/query', { body: { where: unreadWhere(me.employee), count: true, limit: 1 } })
       .then((r) => setUnread(r.count ?? 0), () => setUnread(0));
   }, [me.employee]);
@@ -161,6 +169,9 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
   }, [loadModel, loadApps, refreshUnread, fail]);
 
+  // Модель пришла или изменилась: объект «Уведомления» мог появиться или пропасть — счётчик заново.
+  useEffect(() => { refreshUnread(); }, [notifications, refreshUnread]);
+
   const saveSettings = useCallback((patch: Partial<Settings>) => {
     const next = { ...current.current, ...patch };
     current.current = next;
@@ -174,10 +185,10 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     me, model,
     // По основному ключу, а если его сменили — по любому ID объекта (Д-22): ссылка с прежним ID не ломается.
     object: (key) => model.objects.find((o) => o.key === key && !o.deleted) ?? model.objects.find((o) => !o.deleted && o.ids?.some((x) => x.id === key)),
-    settings, saveSettings, apps, unread, refreshUnread, toast, fail, reloadModel: loadModel,
+    settings, saveSettings, apps, notifications, unread, refreshUnread, toast, fail, reloadModel: loadModel,
     confirm: async (a) => (await ask(a)) === true,
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
-  } : null), [me, model, settings, saveSettings, apps, unread, refreshUnread, toast, fail, loadModel, ask]);
+  } : null), [me, model, settings, saveSettings, apps, notifications, unread, refreshUnread, toast, fail, loadModel, ask]);
 
   if (!value) return <div className="center"><div className="muted">Загрузка…</div><Toasts list={toasts} /></div>;
   return (
