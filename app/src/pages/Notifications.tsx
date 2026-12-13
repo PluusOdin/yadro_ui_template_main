@@ -1,12 +1,13 @@
 // Уведомления роботов (06-ui.md, Ин-10, Ро-27): свои, новые первыми; переход к записи, «Прочитано», «Прочитать все».
-// Перенесено из интерфейса ядра; предложения ИИ-помощника открываются в /config_core — только с входом туда.
+// Перенесено из интерфейса ядра; служебные уведомления ядра ведут в /config_core (notify.ts). Объекта «Уведомления»
+// нет в модели (с ядра 0.27.0 он ставится по требованию, Д-82) — страница об этом и говорит, без запросов.
 import { Check, CheckCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { call, type ListOut, type RecordOut } from '../api/client.ts';
-import { linkProps, navigate } from '../router.ts';
 import { Layout } from '../shell/Layout.tsx';
 import { unreadWhere, useApp } from '../state.tsx';
 import { fmtMoment } from '../time.ts';
+import { noteLink, noteLinkProps } from './notify.ts';
 
 export function Notifications() {
   const app = useApp();
@@ -15,7 +16,7 @@ export function Notifications() {
   const [onlyUnread, setOnlyUnread] = useState(true);
   const [loaded, setLoaded] = useState(false);
   // Только свои (Ин-10): адресат — моя запись «Сотрудники»; администратор иначе видел бы и отмечал чужие.
-  const mine = app.me.employee;
+  const mine = app.notifications ? app.me.employee : null;
   const where = !mine ? [] : onlyUnread ? unreadWhere(mine) : [{ field: 'responsible', op: 'eq', value: mine }];
   const load = useCallback(async (after: string | null) => {
     if (!mine) { setItems([]); setNext(null); setLoaded(true); return; }
@@ -27,7 +28,7 @@ export function Notifications() {
       setNext(r.next);
       setLoaded(true);
     } catch (e) { app.fail(e); }
-  }, [onlyUnread]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [onlyUnread, mine]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load(null); }, [load]);
 
   const toOps = (list: RecordOut[]) => list.filter((x) => x.values.read !== true && x.access.update).map((x) => ({ op: 'update', id: x.id, values: { read: true }, expectVersion: x.version }));
@@ -55,17 +56,18 @@ export function Notifications() {
       void load(null);
     } catch (e) { app.fail(e); }
   };
-  const actions = <button className="btn" onClick={() => void markAll()} disabled={!app.unread && !items.some((x) => x.values.read !== true)}><CheckCheck />Прочитать все</button>;
+  const actions = !app.notifications ? undefined : <button className="btn" onClick={() => void markAll()} disabled={!app.unread && !items.some((x) => x.values.read !== true)}><CheckCheck />Прочитать все</button>;
   return (
     <Layout crumbs={[{ title: 'Уведомления' }]} actions={actions}>
-      <div className="seg" role="tablist" style={{ width: 'fit-content' }}>
+      {!app.notifications && <div className="empty">Уведомлений нет: объект «Уведомления» не установлен. Сообщения сотрудникам — в «Чатах».</div>}
+      {app.notifications && <div className="seg" role="tablist" style={{ width: 'fit-content' }}>
         <button className={onlyUnread ? 'on' : ''} onClick={() => setOnlyUnread(true)}>Непрочитанные</button>
         <button className={onlyUnread ? '' : 'on'} onClick={() => setOnlyUnread(false)}>Все</button>
-      </div>
-      {loaded && !items.length && <div className="empty">{onlyUnread ? 'Непрочитанных нет' : 'Уведомлений нет'}</div>}
+      </div>}
+      {app.notifications && loaded && !items.length && <div className="empty">{onlyUnread ? 'Непрочитанных нет' : 'Уведомлений нет'}</div>}
       <div className="hist">
         {items.map((x) => {
-          const rec = typeof x.values.record === 'string' && /^[0-9a-f-]{36}$/i.test(x.values.record) ? x.values.record : null;
+          const link = noteLink(x, app.me, app.object);
           return (
             <div key={x.id} className="it" style={x.values.read === true ? { opacity: 0.65 } : undefined}>
               <div className="row-flex">
@@ -74,8 +76,7 @@ export function Notifications() {
                 {x.values.read !== true && x.access.update && <button className="btn ghost small" onClick={() => void mark([x])}><Check />Прочитано</button>}
               </div>
               <div style={{ whiteSpace: 'pre-wrap' }}>{String(x.values.text ?? '')}</div>
-              {rec && x.values.object === 'proposal' && app.me.config && <a className="small" href={`/config_core/settings/proposals/${rec}`} onClick={(e) => { e.preventDefault(); void mark([x]).then(() => navigate(`/config_core/settings/proposals/${rec}`)); }}>Открыть предложение в настройке</a>}
-              {rec && x.values.object !== 'proposal' && <a className="small" {...linkProps(`/r/${rec}`)} onClickCapture={() => void mark([x])}>Открыть запись</a>}
+              {link && <a className="small" {...noteLinkProps(link, () => mark([x]))}>{link.label}</a>}
             </div>
           );
         })}

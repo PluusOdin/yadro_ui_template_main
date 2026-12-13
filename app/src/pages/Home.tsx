@@ -9,6 +9,7 @@ import { Layout } from '../shell/Layout.tsx';
 import { menuGroups, objectIcon, screenPath, screensOf } from '../shell/menu.ts';
 import { unreadWhere, useApp } from '../state.tsx';
 import { fmtMoment } from '../time.ts';
+import { noteLink, noteLinkProps } from './notify.ts';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -34,11 +35,11 @@ export function Home() {
   }, [model.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadNews = () => {
-    if (!me.employee) { setNews([]); return; }
+    if (!me.employee || !app.notifications) { setNews([]); return; }
     call<ListOut>('POST', '/objects/notification/records/query', { body: { where: unreadWhere(me.employee), sort: [{ field: '$createdAt', dir: 'desc' }], limit: 5, fields: ['text', 'object', 'record', 'read'] } })
       .then((r) => setNews(r.items), () => setNews([]));
   };
-  useEffect(loadNews, [me.employee, app.unread]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(loadNews, [me.employee, app.unread, app.notifications]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const read = async (x: RecordOut) => {
     try {
@@ -63,18 +64,18 @@ export function Home() {
         <p className="muted">Записи объектов и экраны приложений — с вашими правами.</p>
       </div>
 
-      <section className="sec" aria-label="Новые уведомления">
+      {app.notifications && <section className="sec" aria-label="Новые уведомления">
         <div className="row-flex"><h2>Новые уведомления</h2><span className="sp" /><a className="small" {...linkProps('/notifications')}>Все уведомления <ArrowRight size={14} /></a></div>
         {news === null ? <div className="muted small">Загрузка…</div> : news.length === 0 ? <div className="box muted small">Новых уведомлений нет</div> : (
           <div className="tlist">
             {news.map((x) => {
-              const rec = typeof x.values.record === 'string' && /^[0-9a-f-]{36}$/i.test(x.values.record) && x.values.object !== 'proposal' ? x.values.record : null;
+              const link = noteLink(x, me, app.object);
               return (
                 <div key={x.id} className="nrow">
                   <span className="dot-new" aria-hidden="true" />
                   <div className="nm">
                     <span className="clamp">{String(x.values.text ?? '')}</span>
-                    <span className="muted small">{fmtMoment(x.createdAt)}{rec && <> · <a {...linkProps(`/r/${rec}`)} onClickCapture={() => void read(x)}>Открыть запись</a></>}</span>
+                    <span className="muted small">{fmtMoment(x.createdAt)}{link && <> · <a {...noteLinkProps(link, () => read(x))}>{link.label}</a></>}</span>
                   </div>
                   {x.access.update && <button className="btn ghost small" onClick={() => void read(x)} aria-label="Прочитано" title="Прочитано"><Check /></button>}
                 </div>
@@ -82,7 +83,7 @@ export function Home() {
             })}
           </div>
         )}
-      </section>
+      </section>}
 
       {groups.map((g) => (
         <section key={g.key} className="sec" aria-label={`Объекты: ${g.title}`}>

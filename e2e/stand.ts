@@ -32,23 +32,31 @@ export interface CoreStand {
   close(): Promise<void>;
 }
 
+type Level = 'none' | 'own' | 'dept' | 'dept_nested' | 'all';
+type Levels = { read: Level; create: Level; update: Level; delete: Level };
+
 /**
- * Уровень «создавать» в правиле роли стенда ядра на объект — через API настройки (setObjectRule, А-25). setObjectRule
- * заменяет правило целиком, поэтому остальное (читать, изменять, удалять, флажки, условие «свои») берётся из нынешнего.
+ * Уровни правила роли стенда ядра на объект — через API настройки (setObjectRule, А-25). setObjectRule заменяет правило
+ * целиком, поэтому остальное (флажки, условие «свои», доступ к полям) берётся из нынешнего. Правила нет — нужны все
+ * четыре уровня; null — снять правило (действует база роли). Отдаёт прежние уровни или null, если правила не было.
  */
-async function grantCreate(stand: CoreStand, admin: string, role: string, object: string, create: 'own' | 'all'): Promise<void> {
+export async function patchRule(stand: CoreStand, admin: string, role: string, object: string, patch: Partial<Levels> | null): Promise<Levels | null> {
   const roles = await stand.db.call('GET', '/roles', { cookie: admin });
   const id = (roles.json as { id: string; title: string }[]).find((r) => r.title === role)?.id;
   if (!id) throw new Error(`Нет роли «${role}» в стенде ядра: ${roles.status} ${roles.text.slice(0, 300)}`);
   const detail = await stand.db.call('GET', `/roles/${id}`, { cookie: admin });
-  const cur = (detail.json?.objects as Record<string, any>[] | undefined)?.find((o) => o.object === object);
-  if (!cur) throw new Error(`Нет правила «${role}» на ${object}: ${detail.status} ${detail.text.slice(0, 300)}`);
-  const rule = {
-    read: cur.read, create, update: cur.update, delete: cur.delete, destroy: cur.destroy, export: cur.export, import: cur.import, fields: cur.fields,
-    ...(cur.own?.length ? { own: cur.own } : {}),
-  };
+  if (detail.status !== 200) throw new Error(`Роль «${role}»: ${detail.status} ${detail.text.slice(0, 300)}`);
+  const cur = (detail.json.objects as Record<string, any>[]).find((o) => o.object === object);
+  const was: Levels | null = cur ? { read: cur.read, create: cur.create, update: cur.update, delete: cur.delete } : null;
+  let rule: Record<string, unknown> | null = null;
+  if (patch) {
+    const levels = { ...was, ...patch };
+    if (!levels.read || !levels.create || !levels.update || !levels.delete) throw new Error(`Нет правила «${role}» на ${object}: нужны все четыре уровня`);
+    rule = cur ? { ...levels, destroy: cur.destroy, export: cur.export, import: cur.import, fields: cur.fields, ...(cur.own?.length ? { own: cur.own } : {}) } : levels;
+  }
   const r = await stand.db.call('POST', '/model/changes', { cookie: admin, body: { ops: [{ op: 'setObjectRule', role: id, object, rule }] } });
   if (r.status >= 300) throw new Error(`Права «${role}» на ${object}: ${r.status} ${r.text}`);
+  return was;
 }
 
 export async function startTemplateStand(): Promise<CoreStand & { admin: string; pack: { app: string; version: string; sha256: string } }> {
@@ -61,7 +69,7 @@ export async function startTemplateStand(): Promise<CoreStand & { admin: string;
     // С ядра 0.27.0 шага «Уведомить» у роботов нет: «Напомнить» создаёт запись «Уведомлений» действием create, а кнопка
     // действует правами нажавшего (Ро-43). В стенде ядра у «Менеджеров» создавать уведомления нельзя — Иванову 403.
     // Достаточно «свои»: уведомление создаётся на ответственного сделки, то есть на самого Иванова.
-    await grantCreate(stand, admin, 'Менеджеры', 'notification', 'own');
+    await patchRule(stand, admin, 'Менеджеры', 'notification', { create: 'own' });
     // Второе приложение с экраном: режим fill, внутренний путь, переход на другое приложение (Ин-68, Ин-69).
     const { pack } = await import(pathToFileURL(join(CORE, 'tests', 'apps-fixtures.ts')).href) as { pack(name: string): Promise<Uint8Array> };
     await stand.db.install(await pack('../../e2e/apps/tkit'), { needs: { tkit__deals: 'deal' } });
