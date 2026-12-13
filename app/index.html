@@ -13,6 +13,10 @@
   @media (prefers-color-scheme: dark) {
     html:not([data-theme]), html:not([data-theme]) body { background: #141414; color: #eeece9; color-scheme: dark; }
   }
+  .boot-spin { position: fixed; inset: 0; display: grid; place-items: center; opacity: 0; animation: boot-in .2s ease .25s forwards; }
+  .boot-spin::after { content: ""; width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; opacity: .35; animation: boot-rot .75s linear infinite; }
+  @keyframes boot-in { to { opacity: 1; } }
+  @keyframes boot-rot { to { transform: rotate(360deg); } }
 </style>
 <!-- Кит шаблона (кит 2, 06-ui-kit2.md): переменные, элементы и поведение лежат внутри шаблона (Ин-104).
      Тот же кит шаблон отдаёт экранам приложений (shell.kit), поэтому main и приложения выглядят одинаково. -->
@@ -21,7 +25,7 @@
 <script src="./kit/kit.js" defer></script>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"><div class="boot-spin" role="status" aria-label="Загрузка"></div></div>
 <script type="module" src="./src/main.tsx"></script>
 </body>
 </html>
