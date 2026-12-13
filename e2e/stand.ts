@@ -32,6 +32,25 @@ export interface CoreStand {
   close(): Promise<void>;
 }
 
+/**
+ * Уровень «создавать» в правиле роли стенда ядра на объект — через API настройки (setObjectRule, А-25). setObjectRule
+ * заменяет правило целиком, поэтому остальное (читать, изменять, удалять, флажки, условие «свои») берётся из нынешнего.
+ */
+async function grantCreate(stand: CoreStand, admin: string, role: string, object: string, create: 'own' | 'all'): Promise<void> {
+  const roles = await stand.db.call('GET', '/roles', { cookie: admin });
+  const id = (roles.json as { id: string; title: string }[]).find((r) => r.title === role)?.id;
+  if (!id) throw new Error(`Нет роли «${role}» в стенде ядра: ${roles.status} ${roles.text.slice(0, 300)}`);
+  const detail = await stand.db.call('GET', `/roles/${id}`, { cookie: admin });
+  const cur = (detail.json?.objects as Record<string, any>[] | undefined)?.find((o) => o.object === object);
+  if (!cur) throw new Error(`Нет правила «${role}» на ${object}: ${detail.status} ${detail.text.slice(0, 300)}`);
+  const rule = {
+    read: cur.read, create, update: cur.update, delete: cur.delete, destroy: cur.destroy, export: cur.export, import: cur.import, fields: cur.fields,
+    ...(cur.own?.length ? { own: cur.own } : {}),
+  };
+  const r = await stand.db.call('POST', '/model/changes', { cookie: admin, body: { ops: [{ op: 'setObjectRule', role: id, object, rule }] } });
+  if (r.status >= 300) throw new Error(`Права «${role}» на ${object}: ${r.status} ${r.text}`);
+}
+
 export async function startTemplateStand(): Promise<CoreStand & { admin: string; pack: { app: string; version: string; sha256: string } }> {
   if (!existsSync(join(CORE, 'e2e', 'stand.ts'))) throw new Error(`Нет ядра в ${CORE}: задайте YADRO_BASE`);
   if (!existsSync(join(ROOT, 'ui', 'index.html'))) throw new Error('Шаблон не собран: npm run build');
@@ -39,6 +58,10 @@ export async function startTemplateStand(): Promise<CoreStand & { admin: string;
   const stand = await startStand();
   try {
     const admin = await stand.db.login('admin');
+    // С ядра 0.27.0 шага «Уведомить» у роботов нет: «Напомнить» создаёт запись «Уведомлений» действием create, а кнопка
+    // действует правами нажавшего (Ро-43). В стенде ядра у «Менеджеров» создавать уведомления нельзя — Иванову 403.
+    // Достаточно «свои»: уведомление создаётся на ответственного сделки, то есть на самого Иванова.
+    await grantCreate(stand, admin, 'Менеджеры', 'notification', 'own');
     // Второе приложение с экраном: режим fill, внутренний путь, переход на другое приложение (Ин-68, Ин-69).
     const { pack } = await import(pathToFileURL(join(CORE, 'tests', 'apps-fixtures.ts')).href) as { pack(name: string): Promise<Uint8Array> };
     await stand.db.install(await pack('../../e2e/apps/tkit'), { needs: { tkit__deals: 'deal' } });
