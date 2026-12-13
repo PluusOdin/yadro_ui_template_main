@@ -247,12 +247,14 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 :root[data-theme="dark"] .y-date--time { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999999' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
 
 /* календарь (выбор даты; диапазон — тот же календарь с двумя кликами) */
-.y-calendar { width: 280px; padding: var(--y-space-200); user-select: none; }
+.y-listbox:has(> .y-calendar) { overflow: hidden; }
+.y-calendar { width: 280px; max-width: 100%; box-sizing: border-box; padding: var(--y-space-200); user-select: none; }
 .y-calendar__head { display: flex; align-items: center; gap: var(--y-space-100); margin-bottom: var(--y-space-200); }
-.y-calendar__title { flex: 1; text-align: center; font-weight: var(--y-font-weight-semibold); text-transform: capitalize; }
-.y-calendar__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.y-calendar__wd { text-align: center; font-size: var(--y-font-size-xs); color: var(--y-color-text-muted); padding: 4px 0; }
-.y-calendar__day { appearance: none; border: 0; background: none; height: 34px; border-radius: var(--y-radius-md); font: inherit; font-size: var(--y-font-size-md); color: var(--y-color-text); cursor: pointer; }
+.y-calendar__head > .y-btn { flex: none; margin: 0; }
+.y-calendar__title { flex: 1; min-width: 0; margin: 0; text-align: center; font-weight: var(--y-font-weight-semibold); text-transform: capitalize; }
+.y-calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.y-calendar__wd { text-align: center; font-size: var(--y-font-size-xs); color: var(--y-color-text-muted); padding: 4px 0; min-width: 0; }
+.y-calendar__day { appearance: none; -webkit-appearance: none; border: 0; background: none; margin: 0; padding: 0; width: 100%; min-width: 0; height: 34px; display: grid; place-items: center; border-radius: var(--y-radius-md); font: inherit; font-size: var(--y-font-size-md); color: var(--y-color-text); cursor: pointer; }
 .y-calendar__day:hover { background: var(--y-color-bg-hover); }
 .y-calendar__day[data-out] { color: var(--y-color-text-subtle); }
 .y-calendar__day[data-weekend] { color: var(--y-color-danger-text); }
@@ -262,8 +264,8 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 .y-calendar__day:focus-visible { outline: var(--y-focus-width) solid var(--y-color-focus); }
 .y-calendar__day[disabled] { color: var(--y-color-text-disabled); cursor: not-allowed; background: none; }
 .y-calendar__foot { display: flex; gap: var(--y-space-200); margin-top: var(--y-space-200); padding-top: var(--y-space-200); border-top: 1px solid var(--y-color-border); align-items: center; }
-.y-timelist { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: var(--y-space-200); width: 260px; max-height: 260px; overflow: auto; }
-.y-timelist button { appearance: none; border: 1px solid var(--y-color-border); background: var(--y-color-bg-canvas); border-radius: var(--y-radius-sm); padding: 6px 0;
+.y-timelist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: var(--y-space-200); width: 260px; max-width: 100%; box-sizing: border-box; max-height: 260px; overflow: auto; }
+.y-timelist button { appearance: none; -webkit-appearance: none; border: 1px solid var(--y-color-border); background: var(--y-color-bg-canvas); border-radius: var(--y-radius-sm); margin: 0; padding: 6px 0; min-width: 0; width: 100%;
   font: inherit; font-size: var(--y-font-size-md); color: var(--y-color-text); cursor: pointer; }
 .y-timelist button:hover { background: var(--y-color-bg-hover); }
 .y-timelist button[aria-selected="true"] { background: var(--y-color-accent); color: var(--y-color-accent-on); border-color: var(--y-color-accent); }
@@ -766,12 +768,12 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 .y-calendar__type .y-input { width: 100%; }
 .y-calendar__title { border: 0; background: none; font: inherit; font-weight: var(--y-font-weight-semibold); color: var(--y-color-text); padding: 4px 10px; border-radius: var(--y-radius-sm); cursor: pointer; }
 .y-calendar__title:hover { background: var(--y-color-bg-hover); }
-.y-calendar__cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px 0; }
-.y-calendar__cell { border: 0; background: none; font: inherit; color: var(--y-color-text); height: 40px; border-radius: var(--y-radius-sm); cursor: pointer; }
+.y-calendar__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px 0; }
+.y-calendar__cell { appearance: none; -webkit-appearance: none; border: 0; background: none; margin: 0; padding: 0; width: 100%; min-width: 0; font: inherit; color: var(--y-color-text); height: 40px; border-radius: var(--y-radius-sm); cursor: pointer; }
 .y-calendar__cell:hover { background: var(--y-color-bg-hover); }
 .y-calendar__cell[data-today] { color: var(--y-color-accent); font-weight: var(--y-font-weight-semibold); }
 .y-calendar__cell[aria-selected="true"] { background: var(--y-color-accent); color: var(--y-color-accent-on); }
-.y-calendar__time { width: 80px; }
+.y-calendar__time { width: 80px; flex: none; }
 
 /* Список с колонками (07.12.2026): строки-ссылки или строки с действиями, у которых несколько сведений — колонки одной
    ширины во всех строках, всё по левому краю. Ширины колонок — --y-list-cols. На телефоне — первая колонка, вторая и последняя. */
