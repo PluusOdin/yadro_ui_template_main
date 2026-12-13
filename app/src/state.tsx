@@ -108,14 +108,24 @@ function AskDialog({ a, close }: { a: AskState; close: (v: string | boolean | nu
   );
 }
 
-export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
-  const [model, setModel] = useState<ModelM | null>(null);
-  const [settings, setSettings] = useState<Settings>({});
+export interface AppInit {
+  model: ModelM;
+  settings: Settings;
+  settingsOk: boolean;
+  apps: AppMenu[];
+}
+
+export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; children: ReactNode }) {
+  const [model, setModel] = useState<ModelM | null>(init?.model ?? null);
+  const [settings, setSettings] = useState<Settings>(() => {
+    if (init?.settingsOk) setZone(init.settings.timezone);
+    return init?.settings ?? {};
+  });
   // null — настройки ещё не пришли; false — не загрузились: тогда не сохраняем, чтобы не затереть их на сервере.
-  const [settingsOk, setSettingsOk] = useState<boolean | null>(null);
-  const current = useRef<Settings>({});
-  const [apps, setApps] = useState<AppMenu[]>([]);
-  const [appsLoaded, setAppsLoaded] = useState(false);
+  const [settingsOk, setSettingsOk] = useState<boolean | null>(init ? init.settingsOk : null);
+  const current = useRef<Settings>(init?.settings ?? {});
+  const [apps, setApps] = useState<AppMenu[]>(init?.apps ?? []);
+  const [appsLoaded, setAppsLoaded] = useState(!!init);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asks, setAsks] = useState<AskState[]>([]);
   const seq = useRef(0);
@@ -135,12 +145,14 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   const loadApps = useCallback(() => call<{ items: AppMenu[] }>('GET', '/apps').then((r) => setApps(r.items), () => setApps([])).finally(() => setAppsLoaded(true)), []);
 
   useEffect(() => {
-    loadModel().catch(fail);
-    call<Settings>('GET', '/me/settings').then(
-      (s) => { current.current = s; setSettings(s); setZone(s.timezone); setSettingsOk(true); },
-      () => setSettingsOk(false),
-    );
-    void loadApps();
+    if (!init) {
+      loadModel().catch(fail);
+      call<Settings>('GET', '/me/settings').then(
+        (s) => { current.current = s; setSettings(s); setZone(s.timezone); setSettingsOk(true); },
+        () => setSettingsOk(false),
+      );
+      void loadApps();
+    }
     // Модель и приложения — при возврате на вкладку: заголовок версии модели (Ин-18) из рамки шаблона не виден.
     const vis = () => {
       if (document.visibilityState !== 'visible') return;
@@ -149,7 +161,7 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     };
     document.addEventListener('visibilitychange', vis);
     return () => { document.removeEventListener('visibilitychange', vis); };
-  }, [loadModel, loadApps, fail]);
+  }, [init, loadModel, loadApps, fail]);
 
   const saveSettings = useCallback((patch: Partial<Settings>) => {
     const next = { ...current.current, ...patch };
@@ -169,7 +181,7 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
   } : null), [me, model, settings, saveSettings, apps, appsLoaded, toast, fail, loadModel, ask]);
 
-  if (!value) return <div className="center"><div className="muted">Загрузка…</div><Toasts list={toasts} /></div>;
+  if (!value) return <div className="center"><span className="y-spinner" aria-label="Загрузка" /><Toasts list={toasts} /></div>;
   return (
     <AppCtx.Provider value={value}>
       {children}

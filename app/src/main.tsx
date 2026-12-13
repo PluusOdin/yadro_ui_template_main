@@ -3,8 +3,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { call, errorText, type Me } from './api/client.ts';
+import type { ModelM } from './api/model.ts';
 import { onShellLocation, shell, shellLocation } from './bridge.ts';
-import { AppProvider } from './state.tsx';
+import { AppProvider, type AppMenu, type Settings } from './state.tsx';
 import './styles/base.css';
 import './styles/proto.css';
 
@@ -19,10 +20,20 @@ const root = createRoot(document.getElementById('root') as HTMLElement);
 
 async function start() {
   await shell.ready;
-  await located();
   try {
-    const me = await call<Me>('GET', '/me');
-    root.render(<StrictMode><AppProvider me={me}><App /></AppProvider></StrictMode>);
+    // Стартуем все 4 начальных запроса одновременно (1 раундтрип вместо 2, без мелькания «Загрузка…»).
+    const [, me, model, settingsRes, apps] = await Promise.all([
+      located(),
+      call<Me>('GET', '/me'),
+      call<ModelM>('GET', '/model'),
+      call<Settings>('GET', '/me/settings').then((s) => ({ ok: true as const, s }), () => ({ ok: false as const, s: {} as Settings })),
+      call<{ items: AppMenu[] }>('GET', '/apps').then((r) => r.items, () => [] as AppMenu[]),
+    ]);
+    root.render(
+      <StrictMode>
+        <AppProvider me={me} init={{ model, settings: settingsRes.s, settingsOk: settingsRes.ok, apps }}><App /></AppProvider>
+      </StrictMode>,
+    );
   } catch (e) {
     root.render(
       <div className="center">

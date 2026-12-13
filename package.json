@@ -1,6 +1,6 @@
 {
   "name": "yadro-ui-template-main",
-  "version": "2.2.8",
+  "version": "2.2.9",
   "private": true,
   "description": "Шаблон интерфейса «Ядра» по умолчанию: работа сотрудников с данными и экранами приложений на «/»",
   "type": "module",
