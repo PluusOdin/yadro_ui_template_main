@@ -295,7 +295,8 @@ for (const w of WIDTHS) {
 // Решения владельца 12.12 (2В, 3А): ссылки служебных уведомлений ядра и страницы без объекта «Уведомления» — в шаблоне
 // и в интерфейсе ядра одинаково. Объекта нет в модели читающего, когда он не поставлен (Д-82, с ядра 0.27.0) или роль
 // его не читает. На стенде ядра объект стоит, а удалить объект ядра нельзя — поэтому правом роли. Интерфейс ядра под
-// сессией с правами настройки получает модель целиком (Иванов), поэтому его страница — под Кузнецовым (без флажков).
+// сессией с правами настройки получает модель целиком (Иванов), поэтому «не установлен» — под Кузнецовым (без флажков),
+// а под Ивановым — «нет прав».
 test('уведомления: ссылки служебных уведомлений; без объекта «Уведомления» — без колокольчика и запросов', async () => {
   const iv = await stand.db.login('ivanov');
   const me = (await stand.db.call('GET', '/me', { cookie: iv })).json as { participant: string; config: boolean };
@@ -355,6 +356,19 @@ test('уведомления: ссылки служебных уведомлен
     assert.equal(await k.page.getByRole('tab', { name: 'Непрочитанные' }).count(), 0);
     await k.ctx.close();
     assert.deepEqual(asked, [], 'ни шаблон, ни ядро не спрашивают «Уведомления»');
+    // Ядро, модель целиком (Иванов с правами настройки — объект в модели есть, читать нельзя): настройка не опрашивает
+    // «Уведомления» в фоне, страница — без сообщения об ошибке (решение 13.12, 1А): правило роли «нет» — API отдаёт пустой
+    // список, объект скрыт от роли целиком — «не найден», и страница говорит «Нет прав».
+    const ivAsked: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('/objects/notification/')) ivAsked.push(r.url()); });
+    await page.goto(`${stand.origin}/config_core/settings/account`);
+    await page.getByRole('tab', { name: 'Профиль' }).waitFor();
+    await page.waitForTimeout(500);
+    assert.deepEqual(ivAsked, [], 'настройка ядра не опрашивает «Уведомления» в фоне');
+    await page.goto(`${stand.origin}/config_core/notifications`);
+    await page.getByText(/^(Непрочитанных нет|Нет прав читать «Уведомления»\.)$/).waitFor();
+    assert.equal(await page.getByText(/не найден/).count(), 0, 'без сообщения об ошибке');
+    assert.ok(ivAsked.length <= 2, `список и счётчик, без опроса: ${ivAsked.length}`);
   } finally {
     for (const [role, was] of restore.reverse()) await patchRule(stand, stand.admin, role, 'notification', was);
   }
