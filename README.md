@@ -83,7 +83,7 @@ GitHub Actions соберёт пакет и приложит `.yadro` и `.sha25
 **По умолчанию, вместе с ядром.** До первого `install-core` положите пакет в папку пакетов по умолчанию. В Docker Compose это `${YADRO_DATA_DIR:-/var/lib/yadro}/defaults` (`docs/deploy.md` ядра, раздел «Приложения»):
 
 ```bash
-V=1.0.0; D=/var/lib/yadro/defaults
+V=1.0.1; D=/var/lib/yadro/defaults
 curl -fsSLo $D/main-$V.yadro https://github.com/PluusOdin/yadro_ui_template_main/releases/download/v$V/main-$V.yadro
 curl -fsSL https://github.com/PluusOdin/yadro_ui_template_main/releases/download/v$V/main-$V.yadro.sha256 | (cd $D && sha256sum -c -)
 ```
