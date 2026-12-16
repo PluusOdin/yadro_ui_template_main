@@ -220,12 +220,12 @@ export function ColumnsDialog({
           )}
         </div>
         {dirty && (
-          <div className="y-dialog__foot">
-            <button type="button" className="y-btn y-btn--ghost" disabled={busy} onClick={onClose}>Отмена</button>
+          <div className="y-dialog__foot y-dialog__foot--left">
+            <button type="button" className="y-btn y-btn--primary" disabled={busy || !order.length} onClick={() => void runSave(onSave)}>Сохранить</button>
             {onSaveAll && (
               <button type="button" className="y-btn" disabled={busy || !order.length} onClick={() => void runSave(onSaveAll)}>Сохранить для всех</button>
             )}
-            <button type="button" className="y-btn y-btn--primary" disabled={busy || !order.length} onClick={() => void runSave(onSave)}>Сохранить</button>
+            <button type="button" className="y-btn y-btn--ghost" disabled={busy} onClick={onClose}>Отмена</button>
           </div>
         )}
       </div>
