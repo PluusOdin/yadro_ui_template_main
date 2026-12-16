@@ -191,7 +191,7 @@
     let q = '';
     let act = -1;
     let input = null;
-    if (search) { input = el('input', 'y-input y-listbox__search'); input.placeholder = 'Поиск'; input.setAttribute('aria-label', 'Поиск'); box.appendChild(input); }
+    if (search) { input = el('input', 'y-input y-input--sm y-listbox__search'); input.placeholder = 'Поиск'; input.setAttribute('aria-label', 'Поиск'); box.appendChild(input); }
     const list = el('div'); box.appendChild(list);
     const visible = () => (asyncSearch ? curItems : curItems.filter((it) => it.sep || it.group || !q || it.label.toLowerCase().includes(q)));
     function render() {
