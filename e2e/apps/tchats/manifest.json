@@ -1,0 +1,14 @@
+{
+  "app": "tchats",
+  "name": "Чаты для сквозных тестов",
+  "version": "1.0.0",
+  "core": "0.26.0",
+  "description": "Тестовая заготовка сквозных тестов шаблона main: место чатов (подсказка ui.chats) — не ставить.",
+  "ui": {
+    "entry": "index.html",
+    "menu": [
+      { "title": "Переписка", "path": "/", "icon": "messages-square", "mode": "fill" }
+    ],
+    "chats": { "side": "side.html", "main": "index.html" }
+  }
+}

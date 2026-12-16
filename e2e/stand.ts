@@ -1,7 +1,7 @@
 // Стенд сквозных тестов шаблона (решение 7А, 02.12): ядро из соседней папки (YADRO_BASE, по умолчанию ../yadro_base)
 // с его тестовым стендом (e2e/stand.ts ядра: база, сотрудники, сделки, роли, робот-кнопка, приложение с экраном tui),
-// поверх — тестовый экран ядра tkit и пакет этого шаблона из ui/: установка администратором и «Сделать интерфейсом»
-// с паролем.
+// поверх — тестовый экран ядра tkit, тестовое приложение чатов tchats (e2e/apps/tchats) и пакет этого шаблона из ui/:
+// установка администратором и «Сделать интерфейсом» с паролем.
 //
 // Нужно: PostgreSQL как для тестов ядра (docs/dev-setup.md ядра), npm ci в ядре, собранный интерфейс ядра
 // (npm run ui:build в ядре) и собранный шаблон (npm run build здесь).
@@ -73,6 +73,8 @@ export async function startTemplateStand(): Promise<CoreStand & { admin: string;
     // Второе приложение с экраном: режим fill, внутренний путь, переход на другое приложение (Ин-68, Ин-69).
     const { pack } = await import(pathToFileURL(join(CORE, 'tests', 'apps-fixtures.ts')).href) as { pack(name: string): Promise<Uint8Array> };
     await stand.db.install(await pack('../../e2e/apps/tkit'), { needs: { tkit__deals: 'deal' } });
+    // Приложение чатов: место чатов main (подсказка ui.chats, Пр-79) — список в меню вкладки «Чаты», переписка справа.
+    await stand.db.install((await packDir(join(ROOT, 'e2e', 'apps', 'tchats'))).bytes);
     const p = await packDir(ROOT);
     await stand.db.install(p.bytes);
     const r = await stand.db.call('POST', `/apps/${p.app}/shell/activate`, { cookie: admin, body: { password: stand.password } });
