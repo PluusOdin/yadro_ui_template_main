@@ -1,9 +1,7 @@
-// Оболочка шаблона main 2.0 — по прототипу интерфейса ядра (yadro-ui, 20–22.11.2026, «Окно Rabot»): слева
-// переключатель «Меню | Чаты» и шестерёнка настройки (знака «// ядро» нет с 2.1.2 — как в Telegram); в «Меню» — разделы
-// (Оргструктура и активные приложения со своими экранами; справочники в левое меню не выносятся); шестерёнка —
-// «Настройка» ядра у каждого сотрудника (первый раздел — «Аккаунт», Ин-106); внизу (кроме «Чатов») аватар, имя и «Выйти».
-// Шапка 64 px — заголовок и действия. Объекты и записи по-прежнему открываются по адресам /o/, /r/ (Ин-63).
-import { ArrowLeft, ChevronDown, ChevronRight, LogOut, Network, Settings, Shield, Users } from 'lucide-react';
+// Оболочка шаблона main 2.3 — чистый каркас без зашитых приложений:
+// слева переключатель «Меню | Чаты» и шестерёнка настройки; в «Меню» — только активные приложения с экранами;
+// внизу (кроме «Чатов») аватар, имя и «Выйти». Объекты и записи открываются по адресам /o/, /r/ (Ин-63).
+import { ArrowLeft, ChevronDown, ChevronRight, LogOut, Settings } from 'lucide-react';
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { shell } from '../bridge.ts';
 import { ChatList, chatsApp } from '../chats/Chats.tsx';
@@ -16,16 +14,13 @@ import { Ava, useMyPhoto } from './photos.tsx';
 export interface Crumb { title: string; to?: string }
 
 export const LOGO = './brand/logo.svg';
-export const BRAND = 'Плюс один';
 
 export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTick }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean; bare?: boolean; nochrome?: boolean; openTick?: number }) {
   const app = useApp();
-  const { me, apps, settings, saveSettings } = app;
+  const { me, apps, settings, saveSettings, systemName } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
   const myPhoto = useMyPhoto();
-  // Телефон — как в «Настройках» и «Чатах» (по-телеграмному): меню на весь экран; вход на «/» начинается с меню;
-  // в «Чатах» без открытого чата список занимает весь экран; слева сверху «←»: первый уровень → меню, глубже → назад.
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
   useEffect(() => {
     const q = window.matchMedia('(max-width: 760px)');
@@ -50,7 +45,7 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
   const toggle = (k: string, dflt: boolean) => saveSettings({ open: { ...(settings.open ?? {}), [k]: !isOpen(k, dflt) } });
   const close = () => setOpen(false);
   const last = crumbs[crumbs.length - 1]?.title;
-  useEffect(() => { shell.title(last ? `${last} — ${BRAND}` : BRAND); }, [last]);
+  useEffect(() => { shell.title(last ? `${last} — ${systemName}` : systemName); }, [last, systemName]);
 
   const nav = (to: string, icon: ReactNode, title: string, active: boolean, key = to) => (
     <a key={key} className={`nav${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined} {...linkProps(to)} onClickCapture={close}>
@@ -83,20 +78,11 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
         </div>
         {chats ? <ChatList onPick={close} /> : (
           <nav className="side-nav" aria-label="Разделы">
-            {section('org', 'Оргструктура', true, <>
-              {nav('/org/employees', <Users />, 'Сотрудники', route.path === '/org/employees' || route.path === '/')}
-              {nav('/org/structure', <Network />, 'Структура', route.path === '/org/structure')}
-              {/* По me.config: право на сами «Роли» под сессией шаблона не видно — ядро показывает права настройки как «нет»
-                  (А-33, GET /me); без права на роли настройка ответит «Нет прав на этот раздел». */}
-              {me.config
-                ? <a className="nav" href="/config_core/settings/roles" onClick={toConfig('/config_core/settings/roles')}><Shield /><span className="t">Роли</span></a>
-                : null}
-            </>)}
             {withScreens.map((a) => {
               const items = screensOf(a, apps);
               if (!items.length) return null;
               const activeIdx = activeScreenIndex(a.code, items, route.path, route.hash, apps);
-              return section(`app:${a.code}`, a.title, activeIdx >= 0, items.map((m, idx) =>
+              return section(`app:${a.code}`, a.title, activeIdx >= 0 || withScreens.length === 1, items.map((m, idx) =>
                 nav(screenPath(a.code, m), <ScreenIcon app={a.code} icon={m.icon} />, m.title, idx === activeIdx, `${a.code}:${idx}:${m.path}`)));
             })}
             {app.appsLoaded && !withScreens.length && <div className="side-empty">Здесь появятся интерфейсы приложений, когда их установят.</div>}

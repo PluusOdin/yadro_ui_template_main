@@ -1,7 +1,8 @@
-// Время в поясе показа сотрудника (06-ui.md, Ин-11; А-23): личная настройка, иначе — пояс браузера.
-// Ядро хранит и отдаёт моменты в UTC; здесь — только показ и ввод.
+// Время в поясе показа (06-ui.md, Ин-11; А-23): личная настройка сотрудника, иначе — часовой пояс компании из Ядра
+// (раздел «Основные», без подмены поясом браузера). Ядро хранит и отдаёт моменты в UTC; здесь — только показ и ввод.
 
-let zone: string | undefined;
+let companyZone = 'Europe/Moscow';
+let personalZone: string | undefined;
 
 /** Пояс допустим, если браузер его знает. */
 export function validZone(z: string): boolean {
@@ -13,12 +14,18 @@ export function validZone(z: string): boolean {
   }
 }
 
-/** Задать пояс показа; пустой или неизвестный — пояс браузера. */
-export function setZone(z: string | undefined): void {
-  zone = z && validZone(z) ? z : undefined;
+/** Задать часовой пояс компании по умолчанию (из GET /me -> system.timezone). */
+export function setCompanyZone(z: string | undefined): void {
+  companyZone = z && validZone(z) ? z : 'Europe/Moscow';
 }
 
-const opts = (): Intl.DateTimeFormatOptions => (zone ? { timeZone: zone } : {});
+/** Задать личный пояс показа сотрудника; пустой — используется пояс компании. */
+export function setZone(z: string | undefined): void {
+  personalZone = z && validZone(z) ? z : undefined;
+}
+
+export const activeZone = (): string => personalZone ?? companyZone;
+const opts = (): Intl.DateTimeFormatOptions => ({ timeZone: activeZone() });
 
 /** Момент коротко: «30.11.2026, 14:05». */
 export const fmtMoment = (iso: string): string => new Date(iso).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short', ...opts() });

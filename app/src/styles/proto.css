@@ -1,6 +1,6 @@
-/* Прототип интерфейса ядра (yadro-ui/web/style.css, 20–22.11.2026) — то, чем main 2.0 отличается от main 1.0:
-   знак «// ядро», переключатель «Меню | Чаты» с шестерёнкой, разделы меню, «Оргструктура», размеры «Окна Rabot».
-   Токены --t-* — из прототипа (на них написан перенесённый макет «Чатов»). */
+/* Прототип интерфейса ядра (yadro-ui/web/style.css) — каркас main 2.3:
+   переключатель «Меню | Чаты» с шестерёнкой, разделы активных приложений, размеры «Окна Rabot»,
+   единые окна фильтра (.y-flt) и перетаскиваемых колонок (.y-fl). */
 :root {
   --t-fs-10:10px; --t-fs-11:11px; --t-fs-11h:11.5px; --t-fs-12:12px; --t-fs-12h:12.5px; --t-fs-13:13px; --t-fs-13h:13.5px; --t-fs-14:14px; --t-fs-14h:14.5px; --t-fs-15:15px; --t-fs-16:16px; --t-fs-20:20px; --t-fs-22:22px;
   --t-r-2:2px; --t-r-4:4px; --t-r-5:5px; --t-r-6:6px; --t-r-7:7px; --t-r-8:8px; --t-r-10:10px; --t-r-12:12px; --t-r-14:14px; --t-r-16:16px; --t-r-20:20px; --t-r-pill:999px; --t-r-round:50%;
@@ -12,7 +12,6 @@
 /* Левое меню */
 .side { padding: 0 12px 12px; gap: 4px; }
 .sw { display: flex; gap: 8px; margin: 12px 0 10px; }
-/* Подложка переключателя и шестерёнки — цвета прототипа 1:1 (yadro-ui/web/style.css), не «утопленный фон» кита. */
 .side { --seg: #f3f4f6; }
 :root[data-theme="dark"] .side { --seg: #1f1f1f; }
 /* Внизу — сотрудник: аватар и имя, справа «Выйти» (Ин-106). */
@@ -22,9 +21,11 @@
 .nav.me .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav.me .ava { width: 28px; height: 28px; font-size: 11px; flex: none; }
 .me-gear { height: 40px; }
+.ava { width: 30px; height: 30px; border-radius: 50%; background: var(--hover); color: var(--fg); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none; overflow: hidden; }
+.ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .seg { flex: 1; display: flex; background: var(--seg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
-.seg button { flex: 1; border: 0; background: none; border-radius: 7px; padding: 6px 0; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.seg button { flex: 1; border: 0; background: none; border-radius: 7px; padding: 6px 0; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; text-align: center; display: block; }
 .seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--t-shadow-ring); font-weight: 500; }
 .gear { width: 40px; flex: none; border: 1px solid var(--line); border-radius: 10px; background: var(--seg); display: grid; place-items: center; color: var(--muted); cursor: pointer; padding: 0; text-decoration: none; }
 .gear:hover { color: var(--fg); }
@@ -37,7 +38,7 @@
 .nav.out { margin-top: 8px; }
 .appsub { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 14px; padding-left: 10px; border-left: 1px solid var(--line); }
 .appsub .nav { min-height: 36px; padding: 8px 10px; font-size: 13.5px; }
-.chside { display: flex; flex-direction: column; min-height: 0; }
+.chside { display: flex; flex-direction: column; min-height: 0; flex: none; }
 
 /* Шапка: у «Чатов» и fill-экранов на ПК её нет; на телефоне для fill-экранов остаётся компактная шапка с бургером и заголовком. */
 .top.bare { display: none; }
@@ -47,45 +48,31 @@
 }
 .content.fill:has(.chview) { padding: 0; }
 .chview { height: 100%; min-height: 100dvh; display: flex; flex-direction: column; }
-
-/* Оргструктура */
-.org { display: flex; flex-direction: column; gap: 16px; }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.filters select, .filters .y-select, .filters input { width: auto; flex: 1 1 160px; min-width: 0; height: 40px; }
-.org-tbl table { min-width: 640px; }
-.org-tbl td { height: 46px; }
-.org-tbl tr.click { cursor: pointer; }
-.org-tbl tr.click:hover td { background: var(--hover-soft); }
-.org-tbl td.chev { width: 24px; color: var(--muted); }
-.org-tbl td.chev svg { width: 16px; height: 16px; }
-.ava { width: 30px; height: 30px; border-radius: 50%; background: var(--hover); color: var(--fg); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none; overflow: hidden; }
-.ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.who .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dchips { display: flex; flex-wrap: wrap; gap: 4px; }
-.dchip { border: 1px solid var(--line); background: var(--seg); border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
-.tree { display: flex; flex-direction: column; gap: 8px; }
-.tree .kids { margin-left: 22px; padding-left: 14px; border-left: 1px dashed var(--line); display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.dcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
-.dcard .hd { display: flex; align-items: center; gap: 10px; }
-.dcard .hd h3 { margin: 0; font-size: 14.5px; font-weight: 600; flex: 1; min-width: 0; }
-.dcard .hd h3 a { color: var(--fg); text-decoration: none; }
-.dcard .hd h3 a:hover { text-decoration: underline; }
-.dcard .meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); margin-top: 6px; padding-left: 28px; }
-.dcard .meta > span { display: inline-flex; align-items: center; gap: 5px; }
-.dcard .meta svg { width: 14px; height: 14px; }
-.tg { border: 0; background: none; padding: 2px; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
-.tg svg { width: 16px; height: 16px; }
-.tg.none { visibility: hidden; }
-@media (max-width: 640px) { .tree .kids { margin-left: 8px; padding-left: 8px; } }
-.seg button { text-align: center; display: block; }
-/* «Чаты»: список целиком, левое меню прокручивается; «Выйти» — после списка, как в прототипе. */
 .side:has(.chside) .sp { display: none; }
-.chside { flex: none; }
-/* В «Чатах» .sub — подпись (как в прототипе), а не вложенное меню. */
 .chview .sub { border: 0; margin: 0; padding: 0; color: var(--muted); font-size: 13.5px; }
 .chview .ch-emptyst .sub { max-width: 420px; }
 .top.bare + .content.fill, .top.bare ~ .content.fill { height: 100vh; height: 100dvh; }
+
+/* Модальное окно Кит 2 поверх песочницы без allow-modals. */
+.m-overlay { position: fixed; inset: 0; z-index: var(--y-z-dialog, 1200); background: var(--y-color-bg-scrim, rgba(15, 23, 42, .45)); display: grid; place-items: center; padding: 16px; }
+.m-modal { position: static; margin: 0; display: flex; flex-direction: column; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+
+/* Фильтр по полям (1-в-1 как в CRM/Мэйне): ширина окна и строка условия «поле · условие · значение · убрать». */
+.y-flt { width: min(640px, calc(100vw - 16px)); max-width: none; }
+.y-flt__row { display: grid; grid-template-columns: minmax(0, 190px) 145px minmax(0, 1fr) auto; gap: var(--y-space-200); align-items: center; }
+@media (max-width: 760px) { .y-flt__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* Перетаскиваемый список колонок (1-в-1 как в CRM/Мэйне): ручка, название, тип, убрать, «+ Добавить». */
+.y-fl { position: relative; max-height: min(52dvh, 380px); overflow-y: auto; }
+.y-fl > .y-list__item { gap: var(--y-space-200); padding-left: var(--y-space-100); padding-right: var(--y-space-100); }
+.y-fl__grip { cursor: grab; color: var(--y-color-text-muted); touch-action: none; }
+.y-fl__grip:active { cursor: grabbing; color: var(--y-color-text); }
+.y-fl__row.is-drag { opacity: .45; background: var(--y-color-bg-hover); }
+.y-fl__row.is-over { box-shadow: inset 0 2px 0 0 var(--y-color-accent); }
+.y-fl__add { padding: var(--y-space-200) 0 0; display: flex; flex-direction: column; gap: var(--y-space-150); }
+.y-fl__picker { border: 1px solid var(--y-color-border); border-radius: var(--y-radius-md); background: var(--y-color-bg-surface); padding: var(--y-space-150); display: flex; flex-direction: column; gap: var(--y-space-150); }
+.y-fl__opts { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+
 /* Телефон: пункты полноэкранного меню крупнее под палец (как в «Настройках»). */
 @media (max-width: 760px) {
   .side .nav, .side .appsub .nav { min-height: 44px; font-size: 15px; }
