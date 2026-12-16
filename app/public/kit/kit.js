@@ -55,15 +55,22 @@
     for (const a of ['aria-label', 'aria-labelledby', 'aria-describedby', 'title']) if (t.hasAttribute(a)) btn.setAttribute(a, t.getAttribute(a));
     btn._yTitle = btn.getAttribute('title');
     if (t.id) btn.id = `${t.id}__btn`;
-    // Подпись: label for=id переводим на замену; у оборачивающего label — его текст без самого поля, а щелчок
-    // по подписи ставит фокус на замену, а не на спрятанный исходный элемент.
+    // Подпись: не привязываем label[for] напрямую к button — иначе клик по подписи открывает список/календарь
+    // (включая попытку закрыть уже открытый попап). Связь для доступности переносим в aria-labelledby.
     for (const l of [...(t.labels || [])]) {
-      if (t.id && l.htmlFor === t.id) { l.htmlFor = btn.id; continue; }
+      if (t.id && l.htmlFor === t.id) {
+        l.removeAttribute('for');
+        if (!btn.hasAttribute('aria-label') && !btn.hasAttribute('aria-labelledby')) {
+          if (!l.id) l.id = `${t.id}__lbl`;
+          btn.setAttribute('aria-labelledby', l.id);
+        }
+        continue;
+      }
       if (!btn.hasAttribute('aria-label') && !btn.hasAttribute('aria-labelledby')) {
         const text = [...l.childNodes].filter((n) => n !== t && n !== btn && !(n.contains && n.contains(t))).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
         if (text) btn.setAttribute('aria-label', text);
       }
-      l.addEventListener('click', (e) => { if (e.target === t || btn.contains(e.target)) return; e.preventDefault(); btn.focus(); });
+      l.addEventListener('click', (e) => { if (e.target === t || btn.contains(e.target)) return; e.preventDefault(); });
     }
     // aria-hidden: диктор видит только замену, иначе список и его варианты читаются дважды.
     t.dataset.yNative = ''; t.tabIndex = -1; t.setAttribute('aria-hidden', 'true'); t.after(btn); t._yBtn = btn;
@@ -513,7 +520,14 @@
     btn.type = 'button'; btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
     for (const a of ['aria-label', 'title']) if (inp.hasAttribute(a)) btn.setAttribute(a, inp.getAttribute(a));
     if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', 'Цвет');
-    if (inp.id) { btn.id = `${inp.id}__btn`; document.querySelectorAll(`label[for="${inp.id}"]`).forEach((l) => (l.htmlFor = btn.id)); }
+    if (inp.id) {
+      btn.id = `${inp.id}__btn`;
+      document.querySelectorAll(`label[for="${inp.id}"]`).forEach((l) => {
+        l.removeAttribute('for');
+        if (!l.id) l.id = `${inp.id}__lbl`;
+        if (!btn.hasAttribute('aria-labelledby')) btn.setAttribute('aria-labelledby', l.id);
+      });
+    }
     inp.hidden = true; inp.tabIndex = -1; inp.after(btn); inp._yBtn = btn;
     // Цвет — через CSSOM (style.background), а не атрибут style: строгая CSP страницы его не пропустит.
     const dotOf = (c) => { const i = el('i', 'y-color__dot'); i.style.background = hex6(c) || 'transparent'; return i; };

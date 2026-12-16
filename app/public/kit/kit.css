@@ -284,11 +284,12 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 
 /* поле формы */
 .y-field { position: relative; display: flex; flex-direction: column; gap: var(--y-space-100); min-width: 0; }
-.y-field__label { font-size: var(--y-font-size-sm); color: var(--y-color-text-muted); font-weight: var(--y-font-weight-medium); }
+.y-field__label { align-self: flex-start; font-size: var(--y-font-size-sm); color: var(--y-color-text-muted); font-weight: var(--y-font-weight-medium); }
 .y-field__label[data-required]::after { content: " *"; color: var(--y-color-danger); }
 .y-field__hint { font-size: var(--y-font-size-sm); color: var(--y-color-text-muted); }
 .y-field__error { font-size: var(--y-font-size-sm); color: var(--y-color-danger-text); }
 .y-field--inline { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--y-space-300); }
+.y-field--inline > .y-field__label { align-self: auto; }
 .y-fieldset { border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); padding: var(--y-space-400); margin: 0; display: flex; flex-direction: column; gap: var(--y-space-300); }
 .y-fieldset > legend { font-weight: var(--y-font-weight-semibold); padding: 0 var(--y-space-100); }
 
