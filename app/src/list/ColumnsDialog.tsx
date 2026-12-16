@@ -14,23 +14,34 @@ export function ColumnsDialog({
   items,
   selected,
   onSave,
+  onSaveAll,
   onReset,
   onClose,
 }: {
   title: string;
   items: ColItem[];
   selected: string[];
-  onSave: (ids: string[]) => void;
+  onSave: (ids: string[]) => void | Promise<unknown>;
+  onSaveAll?: (ids: string[]) => void | Promise<unknown>;
   onReset?: () => void;
   onClose: () => void;
 }) {
   const byId = new Map(items.map((x) => [x.id, x]));
-  const [order, setOrder] = useState<string[]>(() => selected.filter((id) => byId.has(id)));
+  const initialRef = useRef<string[]>(selected.filter((id) => byId.has(id)));
+  const [order, setOrder] = useState<string[]>(() => initialRef.current);
+  const dirty = order.length !== initialRef.current.length || order.some((id, i) => id !== initialRef.current[i]);
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
+
+  const runSave = async (fn: (ids: string[]) => void | Promise<unknown>) => {
+    if (busy || !order.length) return;
+    setBusy(true);
+    try { await fn(order); onClose(); } finally { setBusy(false); }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -208,10 +219,15 @@ export function ColumnsDialog({
             </div>
           )}
         </div>
-        <div className="y-dialog__foot">
-          <button type="button" className="y-btn y-btn--ghost" onClick={onClose}>Отмена</button>
-          <button type="button" className="y-btn y-btn--primary" disabled={!order.length} onClick={() => { onSave(order); onClose(); }}>Применить</button>
-        </div>
+        {dirty && (
+          <div className="y-dialog__foot">
+            <button type="button" className="y-btn y-btn--ghost" disabled={busy} onClick={onClose}>Отмена</button>
+            {onSaveAll && (
+              <button type="button" className="y-btn" disabled={busy || !order.length} onClick={() => void runSave(onSaveAll)}>Сохранить для всех</button>
+            )}
+            <button type="button" className="y-btn y-btn--primary" disabled={busy || !order.length} onClick={() => void runSave(onSave)}>Сохранить</button>
+          </div>
+        )}
       </div>
     </div>
   );

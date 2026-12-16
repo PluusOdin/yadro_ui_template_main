@@ -1,6 +1,6 @@
 // Список объекта (/o/<объект>): Кит 2 (.y-filterbar, .y-table), всплывающий фильтр и перетаскиваемые колонки 1-в-1 как в CRM/Ядре,
 // виды (общие и личные), таблица и канбан, поиск, сортировка, подгрузка курсором, корзина, выбор строк.
-import { Filter, Kanban, MoreHorizontal, Plus, RotateCcw, Save, Search, Table2, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Filter, Kanban, MoreHorizontal, Play, Plus, RotateCcw, Save, Search, Table2, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { call, errorText, type ListOut, type RecordOut } from '../api/client.ts';
 import { liveFields, SORTABLE, type FieldM, type ObjectM } from '../api/model.ts';
@@ -20,6 +20,9 @@ export interface View {
 }
 
 const ID_COL = '$id';
+const PAGE_SIZE = 100;
+const SHARED_COLS = 'Колонки по умолчанию';
+interface ManualRobot { id: string; title: string; paused?: boolean }
 const TYPE_RU: Record<string, string> = {
   string: 'Строка', text: 'Текст', richtext: 'Текст', extkey: 'Внешний ключ', number: 'Число', money: 'Деньги',
   autonumber: 'Автономер', date: 'Дата', datetime: 'Дата и время', bool: 'Да/нет', enum: 'Список', status: 'Статус',
@@ -51,13 +54,23 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   const [items, setItems] = useState<RecordOut[]>([]);
   const [refs, setRefs] = useState<Refs>({});
   const [next, setNext] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [count, setCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [robots, setRobots] = useState<ManualRobot[]>([]);
+  const [robotBusy, setRobotBusy] = useState(false);
   const [panel, setPanel] = useState<'filter' | 'columns' | null>(null);
   const filterBtn = useRef<HTMLButtonElement>(null);
   const reqSeq = useRef(0);
   const { fail } = app;
+
+  useEffect(() => {
+    if (!o) return;
+    call<{ items: ManualRobot[] }>('GET', `/robots/buttons?object=${encodeURIComponent(o.key)}`)
+      .then((r) => setRobots((r.items ?? []).filter((b) => !b.paused)), () => setRobots([]));
+  }, [o?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!o) return;
@@ -74,22 +87,29 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     return [...new Set([...view.columns, ...(o.captionField ? [o.captionField] : []), ...(view.groupBy ? [view.groupBy] : [])])].filter((k) => fieldOf(k));
   }, [o, view, fieldOf]);
 
-  const load = useCallback(async (after: string | null) => {
+  const load = useCallback(async (pageIdx: number, cursor: string | null) => {
     if (!o || !view) return;
     const seq = ++reqSeq.current;
     setLoading(true);
     try {
       const body = {
         where: [...view.where, ...temp], sort: view.sort.filter((s) => s.field.startsWith('$') || fieldOf(s.field)),
-        limit: view.kind === 'kanban' ? 200 : 50, ...(after ? { after } : {}), ...(trash ? { trash: true } : {}),
-        ...(q.trim() ? { q: q.trim() } : {}), fields: fieldsWanted,
+        limit: view.kind === 'kanban' ? 200 : PAGE_SIZE, ...(cursor ? { after: cursor } : {}), ...(trash ? { trash: true } : {}),
+        ...(q.trim() ? { q: q.trim() } : {}), fields: fieldsWanted, ...(pageIdx === 0 ? { count: true } : {}),
       };
-      const r = await call<ListOut>('POST', `/objects/${o.key}/records/query`, { body });
+      const r = await call<ListOut & { count?: number }>('POST', `/objects/${o.key}/records/query`, { body });
       if (seq !== reqSeq.current) return;
-      setItems((cur) => (after ? [...cur, ...r.items] : r.items));
-      setRefs((cur) => (after ? { ...cur, ...r.refs } : r.refs));
+      setItems(r.items);
+      setRefs(r.refs);
       setNext(r.next);
-      if (!after) { setSelected(new Set()); setCount(null); }
+      setPage(pageIdx);
+      setSelected(new Set());
+      if (pageIdx === 0) {
+        setCursors(r.next ? [null, r.next] : [null]);
+        if (typeof r.count === 'number') setCount(r.count);
+      } else if (r.next) {
+        setCursors((cur) => { const n = cur.slice(0, pageIdx + 1); n[pageIdx + 1] = r.next; return n; });
+      }
     } catch (e) {
       if (seq === reqSeq.current) fail(e);
     } finally {
@@ -98,7 +118,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   }, [o, view, temp, q, trash, fieldsWanted, fieldOf, fail]);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(null), q ? 250 : 0);
+    const t = setTimeout(() => void load(0, null), q ? 250 : 0);
     return () => clearTimeout(t);
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -154,7 +174,35 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     try {
       await call('POST', '/batch', { body: { ops: [...selected].map((id) => ({ op: 'delete', id })) } });
       app.toast(`В корзине: ${selected.size}`);
-      void load(null);
+      void load(0, null);
+    } catch (e) { app.fail(e); }
+  };
+  const runRobotBulk = async (rb: ManualRobot) => {
+    if (robotBusy || !selected.size) return;
+    setRobotBusy(true);
+    let ok = 0; let err = 0;
+    try {
+      for (const id of selected) {
+        try { await call('POST', `/robots/${rb.id}/run`, { body: { record: id } }); ok++; }
+        catch { err++; }
+      }
+      app.toast(err ? `«${rb.title}»: выполнено ${ok}, ошибок ${err}` : `«${rb.title}»: выполнено (${ok})`, err > 0 && ok === 0);
+      void load(page, cursors[page] ?? null);
+    } finally { setRobotBusy(false); }
+  };
+  const saveColsAll = async (ids: string[]) => {
+    const cols = ids.filter((x) => x !== ID_COL);
+    if (!cols.length) return;
+    setShowId(ids.includes(ID_COL));
+    patchView({ columns: cols });
+    try {
+      const ex = views.find((v) => v.shared && v.title === SHARED_COLS);
+      const body = { title: SHARED_COLS, kind: 'table', columns: cols, sort: [], where: [], groupBy: null, widths: view.widths };
+      const saved = ex?.id
+        ? await call<View>('PATCH', `/views/${ex.id}`, { body })
+        : await call<View>('POST', `/objects/${o.key}/views`, { body: { ...body, shared: true } });
+      setViews((l) => [...l.filter((x) => x.id !== saved.id), saved]);
+      app.toast('Колонки сохранены для всех');
     } catch (e) { app.fail(e); }
   };
   const canDeleteAll = selected.size > 0 && items.filter((x) => selected.has(x.id)).every((x) => x.access.delete);
@@ -232,6 +280,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
             setShowId(ids.includes(ID_COL));
             patchView({ columns: ids.filter((x) => x !== ID_COL) });
           }}
+          onSaveAll={app.me.flags.admin || app.me.flags.structure ? saveColsAll : undefined}
           onReset={() => {
             setShowId(false);
             patchView({ columns: defaultView(o).columns });
@@ -242,27 +291,46 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
       {selected.size > 0 && !trash && (
         <div className="y-row">
           <span className="y-muted">Выбрано: {selected.size}</span>
+          {robots.map((rb) => (
+            <button key={rb.id} type="button" className="y-btn" disabled={robotBusy} onClick={() => void runRobotBulk(rb)}>
+              <Play size={14} />{rb.title}
+            </button>
+          ))}
           <button className="y-btn y-btn--danger" disabled={!canDeleteAll} title={canDeleteAll ? '' : 'Удалять можно не все выбранные'} onClick={() => void toTrash()}><Trash2 />В корзину</button>
           <button className="y-btn y-btn--ghost" onClick={() => setSelected(new Set())}><X />Снять выбор</button>
         </div>
       )}
       {view.kind === 'kanban' && view.groupBy && fieldOf(view.groupBy) ? (
-        <KanbanBoard o={o} field={fieldOf(view.groupBy) as FieldM} view={view} items={items} refs={refs} onOpen={open} onMoved={() => void load(null)}
+        <KanbanBoard o={o} field={fieldOf(view.groupBy) as FieldM} view={view} items={items} refs={refs} onOpen={open} onMoved={() => void load(0, null)}
           setGroupBy={(g) => patchView({ groupBy: g })} groupFields={enumFields} />
       ) : (
         <Table o={o} view={view} items={items} refs={refs} fieldOf={fieldOf} onSort={sortBy} onOpen={open} selected={selected} setSelected={setSelected}
-          showId={showId} trash={trash} onWidth={setWidth} reload={() => void load(null)} onOpenCols={() => setPanel('columns')} />
+          showId={showId} trash={trash} onWidth={setWidth} reload={() => void load(page, cursors[page] ?? null)} onOpenCols={() => setPanel('columns')} />
       )}
-      <div className="y-row">
-        {next && <button className="y-btn" disabled={loading} onClick={() => void load(next)}>Показать ещё</button>}
-        {next && !loading && view.kind === 'table' && <MoreOnScroll onVisible={() => void load(next)} />}
-        {loading && <span className="y-muted">Загрузка…</span>}
-        <span className="y-spacer" />
-        {count === null
-          ? <button className="y-btn y-btn--ghost y-btn--sm" onClick={() => call<ListOut & { count?: number }>('POST', `/objects/${o.key}/records/query`, { body: { where: activeConds, ...(trash ? { trash: true } : {}), ...(q.trim() ? { q: q.trim() } : {}), count: true, limit: 1 } }).then((r) => setCount(r.count ?? 0), app.fail)}>Сколько записей?</button>
-          : <span className="y-muted y-small">Записей: {count.toLocaleString('ru-RU')}</span>}
-      </div>
-      {rec && <RecordDrawer objectKey={o.key} id={rec === 'new' ? null : rec} query={route.query} onClose={() => setQuery({ rec: null, tab: null })} onChanged={() => void load(null)} />}
+      {view.kind !== 'kanban' && (
+        <div className="y-row">
+          <span className="y-muted y-small">
+            {loading ? 'Загрузка…' : items.length
+              ? `Показано ${page * PAGE_SIZE + 1}–${page * PAGE_SIZE + items.length}${count !== null ? ` из ${count.toLocaleString('ru-RU')}` : ''}`
+              : count !== null ? `Всего: ${count.toLocaleString('ru-RU')}` : ''}
+          </span>
+          <span className="y-spacer" />
+          {(page > 0 || next) && (
+            <div className="y-row" style={{ gap: 6 }}>
+              <button type="button" className="y-btn y-btn--sm" disabled={loading || page === 0} onClick={() => void load(page - 1, cursors[page - 1] ?? null)}>
+                <ChevronLeft size={15} />Назад
+              </button>
+              <span className="y-small y-muted">
+                Стр. {page + 1}{count !== null ? ` из ${Math.max(1, Math.ceil(count / PAGE_SIZE))}` : ''}
+              </span>
+              <button type="button" className="y-btn y-btn--sm" disabled={loading || !next} onClick={() => void load(page + 1, next)}>
+                Вперёд<ChevronRight size={15} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {rec && <RecordDrawer objectKey={o.key} id={rec === 'new' ? null : rec} query={route.query} onClose={() => setQuery({ rec: null, tab: null })} onChanged={() => void load(page, cursors[page] ?? null)} />}
     </Layout>
   );
 }
@@ -457,7 +525,7 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
 
   return (
     <form ref={pop} onSubmit={apply} className="y-popover y-stack y-flt" role="dialog" aria-label="Фильтр" style={{ top: at?.top ?? -9999, left: at?.left ?? -9999 }}>
-      <div className="y-row"><span className="y-h3">Фильтр</span><span className="y-spacer" /><span className="y-small y-muted">{o.title}</span></div>
+      <div className="y-row"><span className="y-h3">Фильтр</span></div>
       <div className="y-stack">
         {rows.map((r, i) => {
           const f = fields.find((x) => x.id === r.field);
@@ -478,23 +546,9 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
       </div>
       <div><button type="button" className="y-btn y-btn--link" onClick={() => setRows((prev) => [...prev, makeBlank()])}><Plus size={14} />Добавить условие</button></div>
       <div className="y-row">
-        <button type="button" className="y-btn y-btn--ghost" onClick={() => onApply([])}>Сбросить</button>
-        <span className="y-spacer" />
         <button type="submit" className="y-btn y-btn--primary">Найти</button>
+        <button type="button" className="y-btn y-btn--ghost" onClick={() => onApply([])}>Сбросить</button>
       </div>
     </form>
   );
-}
-
-/** Подгрузка прокруткой (Ин-04): метка внизу списка видна — следующая страница. */
-function MoreOnScroll({ onVisible }: { onVisible: () => void }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) onVisible(); }, { rootMargin: '200px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [onVisible]);
-  return <span ref={ref} aria-hidden="true" />;
 }

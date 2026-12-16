@@ -188,14 +188,14 @@
 
 /* флажок и радиокнопка — свой вид */
 .y-check, .y-radio { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; padding: 0; min-height: 0; border: 1.5px solid var(--y-color-border-strong);
-  background: var(--y-color-bg-control, var(--y-color-bg-canvas)); display: inline-grid; place-content: center; cursor: pointer; vertical-align: -4px;
+  background: var(--y-color-bg-control, var(--y-color-bg-canvas)); display: inline-grid; place-content: center; position: relative; cursor: pointer; vertical-align: middle;
   transition: background var(--y-motion-fast), border-color var(--y-motion-fast); }
 .y-check { border-radius: 5px; }
 .y-radio { border-radius: 50%; }
 .y-check:hover, .y-radio:hover { border-color: var(--y-color-accent); }
 .y-check:checked, .y-check:indeterminate { background: var(--y-color-accent); border-color: var(--y-color-accent); }
-.y-check:checked::after { content: ""; width: 10px; height: 6px; border: 2px solid var(--y-color-accent-on); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
-.y-check:indeterminate::after { content: ""; width: 9px; height: 2px; background: var(--y-color-accent-on); border-radius: 1px; }
+.y-check:checked::after { content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 6px; border: 2px solid var(--y-color-accent-on); border-top: 0; border-right: 0; transform: translate(-50%, -62%) rotate(-45deg); }
+.y-check:indeterminate::after { content: ""; position: absolute; top: 50%; left: 50%; width: 9px; height: 2px; background: var(--y-color-accent-on); border-radius: 1px; transform: translate(-50%, -50%); }
 .y-radio:checked { border-color: var(--y-color-accent); border-width: 5px; }
 .y-check:focus-visible, .y-radio:focus-visible { outline: var(--y-focus-width) solid var(--y-color-focus); outline-offset: 2px; }
 .y-check[disabled], .y-radio[disabled], .y-switch[disabled] { opacity: .45; cursor: not-allowed; }
