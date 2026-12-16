@@ -1,7 +1,15 @@
 // Время в поясе показа (06-ui.md, Ин-11; А-23): личная настройка сотрудника, иначе — часовой пояс компании из Ядра
 // (раздел «Основные», без подмены поясом браузера). Ядро хранит и отдаёт моменты в UTC; здесь — только показ и ввод.
 
-let companyZone = 'Europe/Moscow';
+function browserZone(): string {
+  try {
+    const z = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (z && validZone(z)) return z;
+  } catch { /* ignore */ }
+  return 'Europe/Moscow';
+}
+
+let companyZone = browserZone();
 let personalZone: string | undefined;
 
 /** Пояс допустим, если браузер его знает. */
@@ -14,9 +22,9 @@ export function validZone(z: string): boolean {
   }
 }
 
-/** Задать часовой пояс компании по умолчанию (из GET /me -> system.timezone). */
+/** Задать часовой пояс компании по умолчанию (из GET /me -> system.timezone; если не задан — пояс браузера). */
 export function setCompanyZone(z: string | undefined): void {
-  companyZone = z && validZone(z) ? z : 'Europe/Moscow';
+  companyZone = z && validZone(z) ? z : browserZone();
 }
 
 /** Задать личный пояс показа сотрудника; пустой — используется пояс компании. */

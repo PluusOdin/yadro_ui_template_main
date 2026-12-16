@@ -92,16 +92,21 @@ function AskDialog({ a, close }: { a: AskState; close: (v: string | boolean | nu
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
   }, [a, close]);
+  const downOnOverlay = useRef(false);
   const done = () => close(a.input ? (v.trim() || null) : true);
   return (
-    <div className="m-overlay" onClick={() => close(a.input ? null : false)}>
+    <div
+      className="m-overlay"
+      onMouseDown={(e) => { downOnOverlay.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (downOnOverlay.current && e.target === e.currentTarget) close(a.input ? null : false); }}
+    >
       <form className="y-dialog m-modal" role="alertdialog" aria-modal="true" aria-label={a.title} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); done(); }}>
         <div className="y-dialog__head">
           <h2 className="y-dialog__title">{a.title}</h2>
           <button type="button" className="y-btn y-btn--ghost y-btn--icon y-btn--sm" aria-label="Закрыть" onClick={() => close(a.input ? null : false)}><X size={16} /></button>
         </div>
         <div className="y-dialog__body y-stack">
-          {a.text && <p className="y-muted" style={{ margin: 0 }}>{a.text}</p>}
+          {a.text && <p className="y-muted m-text">{a.text}</p>}
           {a.input && (
             <label className="y-field">
               <span className="y-field__label">{a.input.label}</span>
@@ -127,7 +132,7 @@ export interface AppInit {
 }
 
 export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; children: ReactNode }) {
-  setCompanyZone(me.system?.timezone);
+  useMemo(() => { setCompanyZone(me.system?.timezone); }, [me.system?.timezone]);
   const systemName = me.system?.name?.trim() || 'Ядро';
   const [model, setModel] = useState<ModelM | null>(init?.model ?? null);
   const [settings, setSettings] = useState<Settings>(() => {
@@ -205,7 +210,7 @@ export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; ch
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
   } : null), [me, systemName, model, settings, saveSettings, apps, appsLoaded, toast, fail, loadModel, ask]);
 
-  if (!value) return <div className="center"><span className="y-spinner" aria-label="Загрузка" /><Toasts list={toasts} /></div>;
+  if (!value) return <div className="center"><span className="y-spinner" role="status" aria-label="Загрузка" /><Toasts list={toasts} /></div>;
   return (
     <AppCtx.Provider value={value}>
       {children}

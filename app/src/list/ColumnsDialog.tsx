@@ -40,7 +40,7 @@ export function ColumnsDialog({
   const runSave = async (fn: (ids: string[]) => void | Promise<unknown>) => {
     if (busy || !order.length) return;
     setBusy(true);
-    try { await fn(order); onClose(); } finally { setBusy(false); }
+    try { await fn(order); onClose(); } catch { /* ошибка показана вызывающим кодом, окно остаётся открытым */ } finally { setBusy(false); }
   };
 
   useEffect(() => {
@@ -63,8 +63,11 @@ export function ColumnsDialog({
     });
   };
 
+  const realCount = order.filter((x) => x !== '$id').length;
+  const canRemove = (id: string) => (id === '$id' ? order.length > 1 : realCount > 1);
+
   const remove = (id: string) => {
-    if (order.length <= 1) return;
+    if (!canRemove(id)) return;
     setOrder((prev) => prev.filter((x) => x !== id));
   };
 
@@ -87,11 +90,11 @@ export function ColumnsDialog({
       const ul = listRef.current;
       if (!ul) return;
       const rows = [...ul.children] as HTMLElement[];
-      let nextIdx = cur;
+      let nextIdx = 0;
       for (let i = 0; i < rows.length; i++) {
+        if (i === cur) continue;
         const rect = rows[i]!.getBoundingClientRect();
-        if (ev.clientY < rect.top + rect.height / 2) { nextIdx = i; break; }
-        nextIdx = i;
+        if (ev.clientY >= rect.top + rect.height / 2) nextIdx++;
       }
       if (nextIdx !== cur) {
         const from = cur;
@@ -130,7 +133,7 @@ export function ColumnsDialog({
             {order.map((id, i) => {
               const it = byId.get(id);
               if (!it) return null;
-              const canDel = order.length > 1;
+              const canDel = canRemove(id);
               return (
                 <li
                   key={id}

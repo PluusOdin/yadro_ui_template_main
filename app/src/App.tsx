@@ -24,7 +24,7 @@ class Guard extends Component<{ children: ReactNode }, { error: string | null }>
 function Missing({ title, text }: { title: string; text?: string }) {
   return (
     <Layout crumbs={[{ title }]}>
-      <div className="y-empty" role="alert" style={{ minHeight: 'calc(100dvh - 180px)' }}>
+      <div className="y-empty m-empty-page" role="alert">
         <span className="y-empty__icon" aria-hidden="true"><LayoutGrid /></span>
         <div className="y-empty__title">{title}</div>
         {text && <p className="y-empty__text">{text}</p>}
@@ -39,9 +39,8 @@ function Home() {
   const { me, apps, appsLoaded } = useApp();
   const chats = chatsApp(apps);
   const withScreens = apps.filter((a) => a.status === 'active' && a.menu.length > 0 && a.code !== chats?.app.code);
-  const firstApp = withScreens[0];
-  const firstScreen = firstApp ? screensOf(firstApp, apps)[0] : undefined;
-  const target = firstApp && firstScreen ? screenPath(firstApp.code, firstScreen) : null;
+  const firstEntry = withScreens.map((a) => [a, screensOf(a, apps)[0]] as const).find(([, s]) => s);
+  const target = firstEntry?.[1] ? screenPath(firstEntry[0].code, firstEntry[1]) : null;
 
   useEffect(() => {
     if (!appsLoaded || !target) return;
@@ -55,9 +54,9 @@ function Home() {
   return (
     <Layout crumbs={[{ title: 'Главная' }]}>
       {!appsLoaded || target ? (
-        <div className="center"><span className="y-spinner" aria-label="Загрузка" /></div>
+        <div className="center"><span className="y-spinner" role="status" aria-label="Загрузка" /></div>
       ) : (
-        <div className="y-empty" style={{ minHeight: 'calc(100dvh - 180px)' }}>
+        <div className="y-empty m-empty-page">
           <span className="y-empty__icon" aria-hidden="true"><Puzzle /></span>
           <div className="y-empty__title">Приложений пока нет</div>
           <p className="y-empty__text">
@@ -77,7 +76,7 @@ function Home() {
 
 function Pages() {
   const { path, hash } = useRoute();
-  if (path === '/') return <Home />;
+  if (path === '/' || path === '/org' || path.startsWith('/org/')) return <Home />;
   if (path === '/chats') return <ChatPage />;
   let m: RegExpMatchArray | null;
   if ((m = /^\/o\/([^/]+)$/.exec(path))) {

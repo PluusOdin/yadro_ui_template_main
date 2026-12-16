@@ -673,7 +673,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 .y-dialog__title { font-size: var(--y-font-size-lg); font-weight: var(--y-font-weight-semibold); margin: 0; flex: 1; }
 .y-dialog__body { position: relative; padding: var(--y-space-200) var(--y-space-500); overflow: auto; }
 .y-dialog__foot { display: flex; gap: var(--y-space-200); justify-content: flex-end; padding: var(--y-space-400) var(--y-space-500); }
-.y-dialog__foot--left { justify-content: flex-start; }
+.y-dialog__foot--left, .y-drawer__foot--left { justify-content: flex-start; }
 .y-dialog--lg { width: min(760px, calc(100vw - 32px)); }
 
 /* шторка (боковая панель справа): <dialog class="y-drawer"> */

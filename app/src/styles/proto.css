@@ -56,6 +56,8 @@
 /* Модальное окно Кит 2 поверх песочницы без allow-modals. */
 .m-overlay { position: fixed; inset: 0; z-index: var(--y-z-dialog, 1200); background: var(--y-color-bg-scrim, rgba(15, 23, 42, .45)); display: grid; place-items: center; padding: 16px; }
 .m-modal { position: static; margin: 0; display: flex; flex-direction: column; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+.m-empty-page { min-height: calc(100dvh - 180px); }
+.m-text { margin: 0; }
 
 /* Фильтр по полям (1-в-1 как в CRM/Мэйне): ширина окна и строка условия «поле · условие · значение · убрать». */
 .y-flt { width: min(640px, calc(100vw - 16px)); max-width: none; }

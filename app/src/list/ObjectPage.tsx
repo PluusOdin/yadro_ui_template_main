@@ -30,7 +30,7 @@ const TYPE_RU: Record<string, string> = {
 };
 const OP_TITLE: Record<string, string> = {
   contains: 'содержит', eq: 'равно', gt: 'больше', gte: 'не меньше', lt: 'меньше', lte: 'не больше',
-  in: 'равно', empty: 'пусто', notEmpty: 'заполнено',
+  in: 'любое из', empty: 'пусто', notEmpty: 'заполнено',
 };
 
 /** Вид по умолчанию (Ин-06): поле-подпись и до 6 следующих полей; ID и Порядок (sort) скрыты по умолчанию. */
@@ -67,18 +67,26 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   const { fail } = app;
 
   useEffect(() => {
-    if (!o) return;
+    if (!o) { setRobots([]); return; }
+    let cancelled = false;
     call<{ items: ManualRobot[] }>('GET', `/robots/buttons?object=${encodeURIComponent(o.key)}`)
-      .then((r) => setRobots((r.items ?? []).filter((b) => !b.paused)), () => setRobots([]));
+      .then(
+        (r) => { if (!cancelled) setRobots((r.items ?? []).filter((b) => !b.paused)); },
+        () => { if (!cancelled) setRobots([]); },
+      );
+    return () => { cancelled = true; };
   }, [o?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!o) return;
-    call<{ items: View[] }>('GET', `/objects/${o.key}/views`).then((r) => {
+    let cancelled = false;
+    call<{ items: View[] }>('GET', `/objects/${encodeURIComponent(o.key)}/views`).then((r) => {
+      if (cancelled) return;
       setViews(r.items);
       const want = route.query.get('view') ?? app.settings.lastView?.[o.key];
       setView(r.items.find((v) => v.id === want) ?? r.items[0] ?? defaultView(o));
-    }, () => setView(defaultView(o)));
+    }, () => { if (!cancelled) setView(defaultView(o)); });
+    return () => { cancelled = true; };
   }, [o?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fieldOf = useCallback((k: string) => o?.fields.find((f) => f.id === k && !f.deleted), [o]);
@@ -87,7 +95,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     return [...new Set([...view.columns, ...(o.captionField ? [o.captionField] : []), ...(view.groupBy ? [view.groupBy] : [])])].filter((k) => fieldOf(k));
   }, [o, view, fieldOf]);
 
-  const load = useCallback(async (pageIdx: number, cursor: string | null) => {
+  const load = useCallback(async (pageIdx: number, cursor: string | null, append = false) => {
     if (!o || !view) return;
     const seq = ++reqSeq.current;
     setLoading(true);
@@ -95,19 +103,24 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
       const body = {
         where: [...view.where, ...temp], sort: view.sort.filter((s) => s.field.startsWith('$') || fieldOf(s.field)),
         limit: view.kind === 'kanban' ? 200 : PAGE_SIZE, ...(cursor ? { after: cursor } : {}), ...(trash ? { trash: true } : {}),
-        ...(q.trim() ? { q: q.trim() } : {}), fields: fieldsWanted, ...(pageIdx === 0 ? { count: true } : {}),
+        ...(q.trim() ? { q: q.trim() } : {}), fields: fieldsWanted, ...(pageIdx === 0 && !append ? { count: true } : {}),
       };
-      const r = await call<ListOut & { count?: number }>('POST', `/objects/${o.key}/records/query`, { body });
+      const r = await call<ListOut & { count?: number }>('POST', `/objects/${encodeURIComponent(o.key)}/records/query`, { body });
       if (seq !== reqSeq.current) return;
-      setItems(r.items);
-      setRefs(r.refs);
+      if (append) {
+        setItems((prev) => [...prev, ...r.items]);
+        setRefs((prev) => ({ ...prev, ...r.refs }));
+      } else {
+        setItems(r.items);
+        setRefs(r.refs);
+        setSelected(new Set());
+      }
       setNext(r.next);
       setPage(pageIdx);
-      setSelected(new Set());
-      if (pageIdx === 0) {
+      if (pageIdx === 0 && !append) {
         setCursors(r.next ? [null, r.next] : [null]);
-        if (typeof r.count === 'number') setCount(r.count);
-      } else if (r.next) {
+        setCount(typeof r.count === 'number' ? r.count : null);
+      } else if (!append && r.next) {
         setCursors((cur) => { const n = cur.slice(0, pageIdx + 1); n[pageIdx + 1] = r.next; return n; });
       }
     } catch (e) {
@@ -179,31 +192,48 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   };
   const runRobotBulk = async (rb: ManualRobot) => {
     if (robotBusy || !selected.size) return;
+    if (selected.size > 1) {
+      const okConfirm = await app.confirm({ title: rb.title, text: `Запустить для ${selected.size} выбранных записей?`, ok: 'Запустить' });
+      if (!okConfirm) return;
+    }
     setRobotBusy(true);
-    let ok = 0; let err = 0;
+    let ok = 0; let err = 0; let firstErr = '';
     try {
       for (const id of selected) {
-        try { await call('POST', `/robots/${rb.id}/run`, { body: { record: id } }); ok++; }
-        catch { err++; }
+        try { await call('POST', `/robots/${encodeURIComponent(rb.id)}/run`, { body: { record: id } }); ok++; }
+        catch (e) { err++; if (!firstErr) firstErr = errorText(e); }
       }
-      app.toast(err ? `«${rb.title}»: выполнено ${ok}, ошибок ${err}` : `«${rb.title}»: выполнено (${ok})`, err > 0 && ok === 0);
+      const msg = err ? `«${rb.title}»: выполнено ${ok}, ошибок ${err}${firstErr ? ` (${firstErr})` : ''}` : `«${rb.title}»: выполнено (${ok})`;
+      app.toast(msg, err > 0 && ok === 0);
       void load(page, cursors[page] ?? null);
     } finally { setRobotBusy(false); }
   };
   const saveColsAll = async (ids: string[]) => {
+    const hasId = ids.includes(ID_COL);
     const cols = ids.filter((x) => x !== ID_COL);
     if (!cols.length) return;
-    setShowId(ids.includes(ID_COL));
-    patchView({ columns: cols });
     try {
       const ex = views.find((v) => v.shared && v.title === SHARED_COLS);
-      const body = { title: SHARED_COLS, kind: 'table', columns: cols, sort: [], where: [], groupBy: null, widths: view.widths };
+      const body = {
+        title: SHARED_COLS,
+        kind: ex?.kind ?? 'table',
+        columns: cols,
+        sort: ex?.sort ?? [],
+        where: ex?.where ?? [],
+        groupBy: ex?.groupBy ?? null,
+        widths: view.widths,
+      };
       const saved = ex?.id
         ? await call<View>('PATCH', `/views/${ex.id}`, { body })
-        : await call<View>('POST', `/objects/${o.key}/views`, { body: { ...body, shared: true } });
+        : await call<View>('POST', `/objects/${encodeURIComponent(o.key)}/views`, { body: { ...body, shared: true } });
+      if (hasId !== showId) setShowId(hasId);
+      patchView({ columns: cols });
       setViews((l) => [...l.filter((x) => x.id !== saved.id), saved]);
       app.toast('Колонки сохранены для всех');
-    } catch (e) { app.fail(e); }
+    } catch (e) {
+      app.fail(e);
+      throw e;
+    }
   };
   const canDeleteAll = selected.size > 0 && items.filter((x) => selected.has(x.id)).every((x) => x.access.delete);
   const activeConds = [...view.where, ...temp];
@@ -256,15 +286,22 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
           </div>
         )}
       </div>
-      {view.kind === 'kanban' && next && <div className="y-alert y-alert--warning">На доске — первые {items.length} записей: счётчики колонок — по ним. Сузьте условием или «Показать ещё».</div>}
+      {view.kind === 'kanban' && next && (
+        <div className="y-alert y-alert--warning y-row">
+          <span>На доске — первые {items.length} записей: счётчики колонок — по ним.</span>
+          <span className="y-spacer" />
+          <button type="button" className="y-btn y-btn--sm" disabled={loading} onClick={() => void load(page + 1, next, true)}>
+            {loading ? 'Загрузка…' : 'Показать ещё'}
+          </button>
+        </div>
+      )}
       {view.partial && <div className="y-alert y-alert--warning">Часть колонок или условий этого вида вам не видна — они пропущены.</div>}
       {panel === 'filter' && (
         <FilterPopover
           anchor={filterBtn}
           o={o}
-          initialConds={activeConds}
+          initialConds={temp}
           onApply={(nextConds) => {
-            if (view.where.length) patchView({ where: [] });
             setTemp(nextConds);
             setPanel(null);
           }}
@@ -277,12 +314,13 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
           items={colItems}
           selected={selectedCols}
           onSave={(ids) => {
-            setShowId(ids.includes(ID_COL));
+            const hasId = ids.includes(ID_COL);
+            if (hasId !== showId) setShowId(hasId);
             patchView({ columns: ids.filter((x) => x !== ID_COL) });
           }}
           onSaveAll={app.me.flags.admin || app.me.flags.structure ? saveColsAll : undefined}
           onReset={() => {
-            setShowId(false);
+            if (showId) setShowId(false);
             patchView({ columns: defaultView(o).columns });
           }}
           onClose={() => setPanel(null)}
@@ -296,15 +334,15 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
               <Play size={14} />{rb.title}
             </button>
           ))}
-          <button className="y-btn y-btn--danger" disabled={!canDeleteAll} title={canDeleteAll ? '' : 'Удалять можно не все выбранные'} onClick={() => void toTrash()}><Trash2 />В корзину</button>
-          <button className="y-btn y-btn--ghost" onClick={() => setSelected(new Set())}><X />Снять выбор</button>
+          <button className="y-btn y-btn--danger" disabled={robotBusy || !canDeleteAll} title={canDeleteAll ? '' : 'Удалять можно не все выбранные'} onClick={() => void toTrash()}><Trash2 />В корзину</button>
+          <button className="y-btn y-btn--ghost" disabled={robotBusy} onClick={() => setSelected(new Set())}><X />Снять выбор</button>
         </div>
       )}
       {view.kind === 'kanban' && view.groupBy && fieldOf(view.groupBy) ? (
         <KanbanBoard o={o} field={fieldOf(view.groupBy) as FieldM} view={view} items={items} refs={refs} onOpen={open} onMoved={() => void load(0, null)}
           setGroupBy={(g) => patchView({ groupBy: g })} groupFields={enumFields} />
       ) : (
-        <Table o={o} view={view} items={items} refs={refs} fieldOf={fieldOf} onSort={sortBy} onOpen={open} selected={selected} setSelected={setSelected}
+        <Table view={view} items={items} refs={refs} fieldOf={fieldOf} onSort={sortBy} onOpen={open} selected={selected} setSelected={setSelected}
           showId={showId} trash={trash} onWidth={setWidth} reload={() => void load(page, cursors[page] ?? null)} onOpenCols={() => setPanel('columns')} />
       )}
       {view.kind !== 'kanban' && (
@@ -335,8 +373,8 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   );
 }
 
-function Table({ o, view, items, refs, fieldOf, onSort, onOpen, selected, setSelected, showId, trash, onWidth, reload, onOpenCols }: {
-  o: ObjectM; view: View; items: RecordOut[]; refs: Refs; fieldOf: (k: string) => FieldM | undefined; onSort: (k: string, add: boolean) => void; onOpen: (id: string) => void;
+function Table({ view, items, refs, fieldOf, onSort, onOpen, selected, setSelected, showId, trash, onWidth, reload, onOpenCols }: {
+  view: View; items: RecordOut[]; refs: Refs; fieldOf: (k: string) => FieldM | undefined; onSort: (k: string, add: boolean) => void; onOpen: (id: string) => void;
   selected: Set<string>; setSelected: (s: Set<string>) => void; showId: boolean; trash: boolean; onWidth: (k: string, w: number) => void; reload: () => void;
   onOpenCols: () => void;
 }) {
@@ -406,7 +444,6 @@ function Table({ o, view, items, refs, fieldOf, onSort, onOpen, selected, setSel
           )}
         </tbody>
       </table>
-      <span hidden>{o.key}</span>
     </div>
   );
 }
@@ -429,14 +466,20 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
     const f = fields[0];
     return { key: seq.current++, field: f?.id ?? '', op: f ? (opsFor(f)[0] as string) : 'eq', value: blankVal(f) };
   };
+  const preservedConds = useMemo(
+    () => initialConds.filter((c) => !fields.some((x) => x.id === c.field) || (c.op === 'in' && Array.isArray(c.value) && c.value.length > 1)),
+    [initialConds, fields],
+  );
   const [rows, setRows] = useState<DraftRow[]>(() => {
-    if (!initialConds.length) return [makeBlank()];
-    return initialConds.map((c) => {
+    const editable = initialConds.filter((c) => fields.some((x) => x.id === c.field) && !(c.op === 'in' && Array.isArray(c.value) && c.value.length > 1));
+    if (!editable.length) return [makeBlank()];
+    return editable.map((c) => {
       const f = fields.find((x) => x.id === c.field);
       let v: unknown = c.value;
       if (c.op === 'in' && Array.isArray(c.value)) v = c.value[0] ?? '';
-      else if (f?.type === 'money') v = { value: c.value ?? '', currency: c.currency ?? 'RUB' };
+      else if (f?.type === 'money') v = { value: c.value !== undefined && c.value !== null ? String(c.value) : '', currency: c.currency ?? 'RUB' };
       else if (f?.type === 'bool') v = c.value === true ? 'true' : c.value === false ? 'false' : '';
+      else if ((f?.type === 'number' || f?.type === 'autonumber') && v !== undefined && v !== null) v = String(v);
       return { key: seq.current++, field: c.field, op: c.op, value: v ?? blankVal(f) };
     });
   });
@@ -474,15 +517,15 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
 
   const apply = (e?: { preventDefault(): void }) => {
     e?.preventDefault();
-    const out: Cond[] = [];
+    const out: Cond[] = [...preservedConds];
     for (const r of rows) {
       const f = fields.find((x) => x.id === r.field);
       if (!f) continue;
       if (r.op === 'empty' || r.op === 'notEmpty') { out.push({ field: f.id, op: r.op }); continue; }
       if (f.type === 'money') {
         const mv = r.value as { value?: string; currency?: string } | null;
-        if (!mv?.value) continue;
-        out.push({ field: f.id, op: r.op, value: mv.value, currency: mv.currency ?? 'RUB' });
+        if (mv?.value === undefined || mv.value === null || String(mv.value).trim() === '') continue;
+        out.push({ field: f.id, op: r.op, value: String(mv.value).trim().replace(',', '.'), currency: mv.currency ?? 'RUB' });
         continue;
       }
       if (f.type === 'bool') {
@@ -491,6 +534,12 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
         continue;
       }
       if (empty(r.value)) continue;
+      if (f.type === 'number' || f.type === 'autonumber') {
+        const num = Number(String(r.value).replace(/\s+/g, '').replace(',', '.'));
+        if (!Number.isFinite(num)) continue;
+        out.push({ field: f.id, op: r.op, value: num });
+        continue;
+      }
       out.push({ field: f.id, op: r.op, value: r.op === 'in' ? [r.value] : r.value });
     }
     onApply(out);

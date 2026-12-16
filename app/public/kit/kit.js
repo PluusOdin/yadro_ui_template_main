@@ -61,7 +61,11 @@
       if (t.id && l.htmlFor === t.id) {
         l.removeAttribute('for');
         if (!btn.hasAttribute('aria-label') && !btn.hasAttribute('aria-labelledby')) {
-          if (!l.id) l.id = `${t.id}__lbl`;
+          if (!l.id) {
+            let lid = `${t.id}__lbl`;
+            if (document.getElementById(lid)) lid = `${lid}_${Math.random().toString(36).slice(2, 6)}`;
+            l.id = lid;
+          }
           btn.setAttribute('aria-labelledby', l.id);
         }
         continue;
@@ -522,11 +526,15 @@
     if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', 'Цвет');
     if (inp.id) {
       btn.id = `${inp.id}__btn`;
-      document.querySelectorAll(`label[for="${inp.id}"]`).forEach((l) => {
+      for (const l of [...(inp.labels || [])]) {
         l.removeAttribute('for');
-        if (!l.id) l.id = `${inp.id}__lbl`;
+        if (!l.id) {
+          let lid = `${inp.id}__lbl`;
+          if (document.getElementById(lid)) lid = `${lid}_${Math.random().toString(36).slice(2, 6)}`;
+          l.id = lid;
+        }
         if (!btn.hasAttribute('aria-labelledby')) btn.setAttribute('aria-labelledby', l.id);
-      });
+      }
     }
     inp.hidden = true; inp.tabIndex = -1; inp.after(btn); inp._yBtn = btn;
     // Цвет — через CSSOM (style.background), а не атрибут style: строгая CSP страницы его не пропустит.
