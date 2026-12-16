@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, Crown, Network, UserPlus, Users } from 'luci
 import { useEffect, useMemo, useState } from 'react';
 import { call, type ListOut, type RecordOut } from '../api/client.ts';
 import { RecordDrawer } from '../record/RecordDrawer.tsx';
+import { refTitle, type Refs } from '../record/values.tsx';
 import { useRoute, setQuery } from '../router.ts';
 import { Layout } from '../shell/Layout.tsx';
 import { Ava, photoRef } from '../shell/photos.tsx';
@@ -14,45 +15,63 @@ const str = (v: unknown) => (v == null ? '' : String(v));
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []);
 const fieldSet = (o: { fields: { id: string; deleted?: boolean }[] } | undefined) => (o ? new Set(o.fields.filter((f) => !f.deleted).map((f) => f.id)) : undefined);
 
-/** Только поля, которые есть в модели: каталог ядра меняется (e-mail и телефон сотрудника — «Каналы связи», 07.12.2026). */
-async function all(object: string, want: string[], has?: Set<string>): Promise<RecordOut[]> {
+/**
+ * Только поля, которые есть в модели: каталог ядра меняется (e-mail и телефон сотрудника — «Каналы связи», 07.12.2026).
+ * refs — подписи связанных записей (Ин-15): должность с каталога 3 (ядро 0.21.0) — ссылка на «Должности».
+ */
+async function all(object: string, want: string[], has?: Set<string>): Promise<{ items: RecordOut[]; refs: Refs }> {
   const fields = has ? want.filter((f) => has.has(f)) : want;
-  const out: RecordOut[] = [];
+  const items: RecordOut[] = [];
+  const refs: Refs = {};
   let after: string | null = null;
   for (let i = 0; i < 20; i++) {
     const r: ListOut = await call<ListOut>('POST', `/objects/${object}/records/query`, { body: { limit: 200, fields, ...(after ? { after } : {}) } });
-    out.push(...r.items);
+    items.push(...r.items);
+    Object.assign(refs, r.refs);
     if (!r.next) break;
     after = r.next;
   }
-  return out;
+  return { items, refs };
 }
 
 function useOrg() {
   const app = useApp();
   const [emps, setEmps] = useState<RecordOut[] | null>(null);
   const [deps, setDeps] = useState<RecordOut[]>([]);
+  const [refs, setRefs] = useState<Refs>({});
   const [err, setErr] = useState<string | null>(null);
   const load = () => {
     Promise.all([
       all('employee', ['full_name', 'position', 'departments', 'email', 'phone', 'active', 'photo'], fieldSet(app.object('employee'))),
-      all('department', ['title', 'parent', 'head', 'description'], fieldSet(app.object('department'))).catch(() => [] as RecordOut[]),
-    ]).then(([e, d]) => { setEmps(e); setDeps(d); setErr(null); }, (e: unknown) => { setErr(e instanceof Error ? e.message : String(e)); app.fail(e); });
+      all('department', ['title', 'parent', 'head', 'description'], fieldSet(app.object('department'))).catch(() => ({ items: [] as RecordOut[], refs: {} })),
+    ]).then(([e, d]) => { setEmps(e.items); setRefs(e.refs); setDeps(d.items); setErr(null); }, (e: unknown) => { setErr(e instanceof Error ? e.message : String(e)); app.fail(e); });
   };
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return { emps, deps, err, reload: load };
+  return { emps, deps, refs, err, reload: load };
 }
 
 export function Employees() {
   const app = useApp();
   const route = useRoute();
-  const { emps, deps, err, reload } = useOrg();
+  const { emps, deps, refs, err, reload } = useOrg();
   const [q, setQ] = useState('');
   const [dep, setDep] = useState('');
   const [status, setStatus] = useState<'on' | 'off' | 'all'>('on');
   const rec = route.query.get('rec');
   const canCreate = app.object('employee')?.access.create ?? false;
   const depTitle = useMemo(() => new Map(deps.map((d) => [d.id, str(d.values.title)])), [deps]);
+  const emp = app.object('employee');
+  const has = (id: string) => emp?.fields.some((f) => !f.deleted && f.id === id) ?? false;
+  // Должность — ссылка на «Должности» (каталог 3, ядро 0.21.0), раньше — строка: подпись — из refs; нет доступа — пусто.
+  const positionLink = emp?.fields.some((f) => !f.deleted && f.id === 'position' && f.type === 'link') ?? false;
+  const position = (v: unknown): string => {
+    if (!positionLink) return str(v);
+    if (typeof v !== 'string' || !v) return '';
+    const r = refTitle(refs, v);
+    return r.hidden ? '' : r.text;
+  };
+  // E-mail и телефон сотрудника с 07.12.2026 — в «Каналах связи»: нет полей — нет колонки.
+  const contacts = has('email') || has('phone');
 
   const list = (emps ?? []).filter((e) => {
     const v = e.values;
@@ -60,7 +79,7 @@ export function Employees() {
     if (status === 'off' && v.active !== false) return false;
     if (dep && !ids(v.departments).includes(dep)) return false;
     if (q.trim()) {
-      const hay = [v.full_name, v.position, v.email, v.phone, ...ids(v.departments).map((x) => depTitle.get(x))].map(str).join(' ').toLowerCase();
+      const hay = [v.full_name, position(v.position), v.email, v.phone, ...ids(v.departments).map((x) => depTitle.get(x))].map(str).join(' ').toLowerCase();
       if (!hay.includes(q.trim().toLowerCase())) return false;
     }
     return true;
@@ -70,7 +89,7 @@ export function Employees() {
     <Layout crumbs={[{ title: 'Сотрудники' }]} actions={canCreate && <button className="btn pri" onClick={() => setQuery({ rec: 'new' })}><UserPlus /><span className="bt">Сотрудник</span></button>}>
       <div className="org">
         <div className="filters">
-          <input type="search" placeholder={`Поиск: имя, должность, подразделение${app.object('employee')?.fields.some((f) => !f.deleted && f.id === 'email') ? ', e-mail' : ''}`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск сотрудников" />
+          <input type="search" placeholder={`Поиск: имя, должность, подразделение${has('email') ? ', e-mail' : ''}`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск сотрудников" />
           <select className="y-select" value={dep} onChange={(e) => setDep(e.target.value)} aria-label="Подразделение">
             <option value="">Все подразделения</option>
             {deps.map((d) => <option key={d.id} value={d.id}>{str(d.values.title)}</option>)}
@@ -88,14 +107,14 @@ export function Employees() {
             {list.length > 0 && (
               <div className="tbl org-tbl">
                 <table>
-                  <thead><tr><th>Сотрудник</th><th>Должность</th><th>Подразделения</th><th>Контакты</th><th aria-hidden="true" /></tr></thead>
+                  <thead><tr><th>Сотрудник</th><th>Должность</th><th>Подразделения</th>{contacts && <th>Контакты</th>}<th aria-hidden="true" /></tr></thead>
                   <tbody>
                     {list.map((e) => (
                       <tr key={e.id} className="click" onClick={() => setQuery({ rec: e.id })}>
                         <td><span className="who"><Ava name={str(e.values.full_name)} photo={photoRef(e.values.photo)} /><span className="t">{str(e.values.full_name) || 'Без имени'}</span></span></td>
-                        <td>{str(e.values.position)}</td>
+                        <td>{position(e.values.position)}</td>
                         <td><span className="dchips">{ids(e.values.departments).map((d) => depTitle.get(d) ? <span key={d} className="dchip">{depTitle.get(d)}</span> : null)}</span></td>
-                        <td className="muted small">{[str(e.values.email), str(e.values.phone)].filter(Boolean).join(' · ')}</td>
+                        {contacts && <td className="muted small">{[str(e.values.email), str(e.values.phone)].filter(Boolean).join(' · ')}</td>}
                         <td className="chev"><ChevronRight /></td>
                       </tr>
                     ))}

@@ -14,8 +14,6 @@ import { setZone } from './time.ts';
 export interface Settings {
   theme?: 'light' | 'dark' | 'system';
   timezone?: string;
-  /** Объекты, скрытые из меню. */
-  hidden?: string[];
   /** Последний открытый вид объекта. */
   lastView?: Record<string, string>;
   /** Раскрытые разделы меню (Оргструктура, приложения). */
@@ -65,8 +63,6 @@ export const useApp = (): Ctx => {
   if (!c) throw new Error('Нет контекста приложения');
   return c;
 };
-
-/** Условие «мои непрочитанные» (Ин-10). */
 
 function Toasts({ list }: { list: Toast[] }) {
   return (
