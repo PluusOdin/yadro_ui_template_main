@@ -108,7 +108,8 @@ export interface AppInit {
   model: ModelM;
   settings: Settings;
   settingsOk: boolean;
-  apps: AppMenu[];
+  /** null — список приложений при старте не пришёл: провайдер запросит его сам. */
+  apps: AppMenu[] | null;
 }
 
 export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; children: ReactNode }) {
@@ -121,7 +122,8 @@ export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; ch
   const [settingsOk, setSettingsOk] = useState<boolean | null>(init ? init.settingsOk : null);
   const current = useRef<Settings>(init?.settings ?? {});
   const [apps, setApps] = useState<AppMenu[]>(init?.apps ?? []);
-  const [appsLoaded, setAppsLoaded] = useState(!!init);
+  const [appsLoaded, setAppsLoaded] = useState(init?.apps != null);
+  const appsOnce = useRef(init?.apps != null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asks, setAsks] = useState<AskState[]>([]);
   const seq = useRef(0);
@@ -138,7 +140,22 @@ export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; ch
   const closeAsk = useCallback((v: string | boolean | null) => setAsks((l) => { l[0]?.resolve(v); return l.slice(1); }), []);
 
   const loadModel = useCallback(async () => { setModel(await call<ModelM>('GET', '/model')); }, []);
-  const loadApps = useCallback(() => call<{ items: AppMenu[] }>('GET', '/apps').then((r) => setApps(r.items), () => setApps([])).finally(() => setAppsLoaded(true)), []);
+  // Сбой /apps не обнуляет список: иначе пропали бы меню и место чатов, а открытые экраны fill пересоздались бы в режиме
+  // auto. Первый список — до трёх попыток через секунду; не пришёл — экраны открываются без него (режим auto).
+  const loadApps = useCallback(async () => {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await call<{ items: AppMenu[] }>('GET', '/apps');
+        setApps(r.items);
+        break;
+      } catch {
+        if (appsOnce.current || i >= 2) break;
+        await new Promise((ok) => setTimeout(ok, 1000));
+      }
+    }
+    appsOnce.current = true;
+    setAppsLoaded(true);
+  }, []);
 
   useEffect(() => {
     if (!init) {
@@ -148,7 +165,7 @@ export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; ch
         () => setSettingsOk(false),
       );
       void loadApps();
-    }
+    } else if (init.apps == null) void loadApps();
     // Модель и приложения — при возврате на вкладку: заголовок версии модели (Ин-18) из рамки шаблона не виден.
     const vis = () => {
       if (document.visibilityState !== 'visible') return;

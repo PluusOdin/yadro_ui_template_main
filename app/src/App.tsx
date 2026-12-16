@@ -35,7 +35,8 @@ function Missing({ title, text }: { title: string; text?: string }) {
 function Pages() {
   const { path, hash } = useRoute();
   // Главная — «Сотрудники», как в прототипе (первый раздел меню).
-  if (path === '/' || path === '/org/employees') return <Employees />;
+  // key: «/» и /org/employees — разные экземпляры (на телефоне «/» закрыта меню и списка не грузит).
+  if (path === '/' || path === '/org/employees') return <Employees key={path} />;
   if (path === '/org/structure') return <Structure />;
   if (path === '/chats') return <ChatPage />;
   let m: RegExpMatchArray | null;

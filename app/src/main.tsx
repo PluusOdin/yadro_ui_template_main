@@ -27,7 +27,7 @@ async function start() {
       call<Me>('GET', '/me'),
       call<ModelM>('GET', '/model'),
       call<Settings>('GET', '/me/settings').then((s) => ({ ok: true as const, s }), () => ({ ok: false as const, s: {} as Settings })),
-      call<{ items: AppMenu[] }>('GET', '/apps').then((r) => r.items, () => [] as AppMenu[]),
+      call<{ items: AppMenu[] }>('GET', '/apps').then((r): AppMenu[] | null => r.items, () => null),
     ]);
     root.render(
       <StrictMode>

@@ -37,8 +37,8 @@ export function screensOf(a: AppMenu, apps: readonly AppMenu[] = [a]): MenuItem[
 
 /**
  * Индекс единственного активного пункта в списке экранов приложения (или -1):
- * учитывает границу сегмента («/deals» не подсветит «/deal», а «#/» не совпадёт с «#/deals» при наличии «#/deals»)
- * и выбирает наиболее точное (самое длинное) совпадение.
+ * учитывает границу сегмента («/deals» не подсветит «/deal») и выбирает наиболее точное (самое длинное) совпадение;
+ * пункт файла без пути — запасной для любого пути этого файла (как заголовок экрана, screenItem в AppScreen).
  */
 export function activeScreenIndex(code: string, items: readonly MenuItem[], routePath: string, routeHash: string, apps: readonly AppMenu[]): number {
   const herePath = normScreen(routePath, apps);
@@ -53,7 +53,9 @@ export function activeScreenIndex(code: string, items: readonly MenuItem[], rout
       score = to.length + 1000;
     } else if (to.includes('#')) {
       if (here.startsWith(`${to}/`) || here.startsWith(`${to}?`)) score = to.length;
-    } else if (herePath === to && (!routeHash || routeHash === '/' || !routeHash.startsWith('/'))) {
+    } else if (herePath === to) {
+      // Пункт файла без внутреннего пути — и при любом внутреннем пути экрана («Касса» после y.path('/step/2')), если
+      // пункта точнее нет: у пунктов с совпавшим путём счёт выше.
       score = to.length;
     }
     if (score > bestScore) {

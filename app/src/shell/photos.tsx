@@ -1,7 +1,7 @@
 // Фото сотрудников (поле photo сотрудника ядра, файл — GET /files/:id). Рамка шаблона показывает картинки только из
 // data: (CSP img-src ядра), поэтому файл берётся сессией интерфейса через мост (права на файл проверяет ядро),
 // ужимается до 64×64 и хранится как data: на время жизни рамки; нет фото или нет доступа — инициалы.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { call } from '../api/client.ts';
 import { shell } from '../bridge.ts';
 
@@ -86,10 +86,23 @@ export const initials = (name: string) => {
   return ((w[0]?.[0] ?? '?') + (w[1]?.[0] ?? '')).toUpperCase();
 };
 
-/** Аватар — кружок .ava: фото сотрудника или инициалы. */
+/**
+ * Аватар — кружок .ava: фото сотрудника или инициалы. Файл фото — оригинал до 5 МБ без кеша браузера (ядро отдаёт
+ * no-store), поэтому качается, только когда кружок рядом с видимой частью страницы: длинный список не тянет все фото.
+ */
 export function Ava({ name, photo }: { name: string; photo: string | null | undefined }) {
-  const url = usePhoto(photo);
-  return <span className="ava">{url ? <img src={url} alt="" /> : initials(name)}</span>;
+  const el = useRef<HTMLSpanElement>(null);
+  const [seen, setSeen] = useState(() => !!photo && done.has(photo));
+  useEffect(() => {
+    const node = el.current;
+    if (seen || !photo || !node) return;
+    if (typeof IntersectionObserver !== 'function') { setSeen(true); return; }
+    const io = new IntersectionObserver((list) => { if (list.some((x) => x.isIntersecting)) { setSeen(true); io.disconnect(); } }, { rootMargin: '200px' });
+    io.observe(node);
+    return () => io.disconnect();
+  }, [photo, seen]);
+  const url = usePhoto(seen ? photo : null);
+  return <span ref={el} className="ava">{url ? <img src={url} alt="" /> : initials(name)}</span>;
 }
 
 // Своё фото — из GET /me/profile (в /me его нет); один запрос на рамку.
@@ -98,7 +111,8 @@ export function useMyPhoto(): string | null {
   const [id, setId] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    mine ??= call<{ photo?: { id?: unknown } | null }>('GET', '/me/profile').then((p) => photoRef(p?.photo ?? null), () => { mine = null; return null; });
+    // Сбой — не повторять на каждой странице (участник без записи «Сотрудники» получает 403 всегда): до перезагрузки — инициалы.
+    mine ??= call<{ photo?: { id?: unknown } | null }>('GET', '/me/profile').then((p) => photoRef(p?.photo ?? null), () => null);
     void mine.then((v) => { if (live) setId(v); });
     return () => { live = false; };
   }, []);

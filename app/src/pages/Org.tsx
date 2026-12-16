@@ -34,26 +34,34 @@ async function all(object: string, want: string[], has?: Set<string>): Promise<{
   return { items, refs };
 }
 
-function useOrg() {
+/** skip — не грузить: страница не видна (на телефоне «/» целиком закрыта меню, Layout). */
+function useOrg(skip = false) {
   const app = useApp();
   const [emps, setEmps] = useState<RecordOut[] | null>(null);
   const [deps, setDeps] = useState<RecordOut[]>([]);
   const [refs, setRefs] = useState<Refs>({});
   const [err, setErr] = useState<string | null>(null);
   const load = () => {
+    if (skip) { setEmps([]); return; }
+    // Объекта нет в модели (роль его не читает: невидимое — несуществующее) — пустой список без запроса и без ошибки.
+    const none = Promise.resolve({ items: [] as RecordOut[], refs: {} as Refs });
+    const emp = app.object('employee');
+    const dep = app.object('department');
     Promise.all([
-      all('employee', ['full_name', 'position', 'departments', 'email', 'phone', 'active', 'photo'], fieldSet(app.object('employee'))),
-      all('department', ['title', 'parent', 'head', 'description'], fieldSet(app.object('department'))).catch(() => ({ items: [] as RecordOut[], refs: {} })),
+      emp ? all('employee', ['full_name', 'position', 'departments', 'email', 'phone', 'active', 'photo'], fieldSet(emp)) : none,
+      dep ? all('department', ['title', 'parent', 'head', 'description'], fieldSet(dep)).catch(() => ({ items: [] as RecordOut[], refs: {} })) : none,
     ]).then(([e, d]) => { setEmps(e.items); setRefs(e.refs); setDeps(d.items); setErr(null); }, (e: unknown) => { setErr(e instanceof Error ? e.message : String(e)); app.fail(e); });
   };
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return { emps, deps, refs, err, reload: load };
+  return { emps, deps, refs, err, reload: load, denied: !app.object('employee') };
 }
 
 export function Employees() {
   const app = useApp();
   const route = useRoute();
-  const { emps, deps, refs, err, reload } = useOrg();
+  // На телефоне «/» начинается с меню на весь экран (Layout): список под ним не виден — не грузим.
+  const hidden = route.path === '/' && !route.query.get('rec') && window.matchMedia('(max-width: 760px)').matches;
+  const { emps, deps, refs, err, reload, denied } = useOrg(hidden);
   const [q, setQ] = useState('');
   const [dep, setDep] = useState('');
   const [status, setStatus] = useState<'on' | 'off' | 'all'>('on');
@@ -101,7 +109,7 @@ export function Employees() {
           </select>
         </div>
         {err && <div className="note" role="alert">{err}</div>}
-        {emps === null ? <div className="muted">Загружаем…</div> : (
+        {denied ? <div className="muted">Нет прав читать «Сотрудников».</div> : emps === null ? <div className="muted">Загружаем…</div> : (
           <>
             <div className="muted small">Найдено: {list.length}</div>
             {list.length > 0 && (

@@ -86,6 +86,8 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
             {section('org', 'Оргструктура', true, <>
               {nav('/org/employees', <Users />, 'Сотрудники', route.path === '/org/employees' || route.path === '/')}
               {nav('/org/structure', <Network />, 'Структура', route.path === '/org/structure')}
+              {/* По me.config: право на сами «Роли» под сессией шаблона не видно — ядро показывает права настройки как «нет»
+                  (А-33, GET /me); без права на роли настройка ответит «Нет прав на этот раздел». */}
               {me.config
                 ? <a className="nav" href="/config_core/settings/roles" onClick={toConfig('/config_core/settings/roles')}><Shield /><span className="t">Роли</span></a>
                 : null}
