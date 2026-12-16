@@ -2,7 +2,7 @@
 // статус и таблица с инициалами и подразделениями; «Структура» — дерево подразделений с руководителем и числом людей.
 // Данные — объекты ядра «Сотрудники» (employee) и «Подразделения» (department); карточка — общая карточка записи шаблона.
 import { ChevronDown, ChevronRight, Crown, Network, UserPlus, Users } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { call, type ListOut, type RecordOut } from '../api/client.ts';
 import { RecordDrawer } from '../record/RecordDrawer.tsx';
 import { refTitle, type Refs } from '../record/values.tsx';
@@ -34,7 +34,19 @@ async function all(object: string, want: string[], has?: Set<string>): Promise<{
   return { items, refs };
 }
 
-/** skip — не грузить: страница не видна (на телефоне «/» целиком закрыта меню, Layout). */
+/** Телефон — та же граница, что у меню на весь экран (Layout): поворот и смена ширины окна меняют значение. */
+function usePhone(): boolean {
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 760px)');
+    const on = () => setPhone(q.matches);
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+/** skip — пока не грузить: страница не видна (на телефоне «/» целиком закрыта меню, Layout); стала видна — загрузка. */
 function useOrg(skip = false) {
   const app = useApp();
   const [emps, setEmps] = useState<RecordOut[] | null>(null);
@@ -42,7 +54,6 @@ function useOrg(skip = false) {
   const [refs, setRefs] = useState<Refs>({});
   const [err, setErr] = useState<string | null>(null);
   const load = () => {
-    if (skip) { setEmps([]); return; }
     // Объекта нет в модели (роль его не читает: невидимое — несуществующее) — пустой список без запроса и без ошибки.
     const none = Promise.resolve({ items: [] as RecordOut[], refs: {} as Refs });
     const emp = app.object('employee');
@@ -52,7 +63,12 @@ function useOrg(skip = false) {
       dep ? all('department', ['title', 'parent', 'head', 'description'], fieldSet(dep)).catch(() => ({ items: [] as RecordOut[], refs: {} })) : none,
     ]).then(([e, d]) => { setEmps(e.items); setRefs(e.refs); setDeps(d.items); setErr(null); }, (e: unknown) => { setErr(e instanceof Error ? e.message : String(e)); app.fail(e); });
   };
-  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (skip || loaded.current) return;
+    loaded.current = true;
+    load();
+  }, [skip]); // eslint-disable-line react-hooks/exhaustive-deps
   return { emps, deps, refs, err, reload: load, denied: !app.object('employee') };
 }
 
@@ -60,7 +76,8 @@ export function Employees() {
   const app = useApp();
   const route = useRoute();
   // На телефоне «/» начинается с меню на весь экран (Layout): список под ним не виден — не грузим.
-  const hidden = route.path === '/' && !route.query.get('rec') && window.matchMedia('(max-width: 760px)').matches;
+  const phone = usePhone();
+  const hidden = route.path === '/' && !route.query.get('rec') && phone;
   const { emps, deps, refs, err, reload, denied } = useOrg(hidden);
   const [q, setQ] = useState('');
   const [dep, setDep] = useState('');

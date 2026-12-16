@@ -69,8 +69,9 @@
 .y-page-header__meta { color: var(--y-color-text-muted); font-size: var(--y-font-size-md); }
 .y-page { padding: var(--y-space-600); display: flex; flex-direction: column; gap: var(--y-space-600); }
 @media (max-width: 760px) {
-  /* одна строка: заголовок ужимается; не влезло (текстовые кнопки) — шапка прокручивается сама, а не вся страница вбок */
-  .y-page-header { flex-wrap: nowrap; padding: 0 var(--y-space-400); gap: var(--y-space-200); overflow-x: auto; scrollbar-width: none; }
+  /* одна строка: заголовок ужимается; не влезло (текстовые кнопки) — шапка прокручивается сама, а не вся страница вбок;
+     поэтому абсолютные элементы внутри шапки за её край не выходят (всплывающие списки кита — в body, их не касается) */
+  .y-page-header { flex-wrap: nowrap; padding: 0 var(--y-space-400); gap: var(--y-space-200); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .y-page-header > .y-page-header__back { display: inline-flex; }
   .y-page-header__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--y-font-size-lg); }
   .y-page-header__meta { display: none; }

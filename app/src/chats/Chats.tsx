@@ -87,7 +87,7 @@ export function ChatList({ onPick }: { onPick: () => void }) {
   // Выбор чата в списке — переход на /chats#…: на телефоне меню закрывается.
   const last = useRef(path);
   useEffect(() => { if (path !== last.current) { last.current = path; onPick(); } }, [path, onPick]);
-  if (!c) return <div className="side-empty">Чатов пока нет: поставьте приложение чатов в настройке, раздел «Приложения».</div>;
+  if (!c) return app.appsLoaded ? <div className="side-empty">Чатов пока нет: поставьте приложение чатов в настройке, раздел «Приложения».</div> : null;
   // Выбор в списке — смена его внутреннего пути: main открывает тот же путь в переписке.
   return <Frame code={c.app.code} file={c.hint.side} path={path} hint={c.hint} className="chside" onPath={toChats} />;
 }
@@ -102,7 +102,7 @@ export function ChatPage() {
     <Layout crumbs={[{ title: 'Чаты' }]} fill bare>
       {c
         ? <Frame code={c.app.code} file={c.hint.main} path={path} hint={c.hint} className="chview" onPath={toChats} />
-        : <div className="note">Чаты появятся, когда в установке будет приложение чатов.</div>}
+        : app.appsLoaded && <div className="note">Чаты появятся, когда в установке будет приложение чатов.</div>}
     </Layout>
   );
 }

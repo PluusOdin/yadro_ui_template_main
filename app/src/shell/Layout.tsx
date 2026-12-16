@@ -99,7 +99,7 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
               return section(`app:${a.code}`, a.title, activeIdx >= 0, items.map((m, idx) =>
                 nav(screenPath(a.code, m), <ScreenIcon app={a.code} icon={m.icon} />, m.title, idx === activeIdx, `${a.code}:${idx}:${m.path}`)));
             })}
-            {!withScreens.length && <div className="side-empty">Здесь появятся интерфейсы приложений, когда их установят.</div>}
+            {app.appsLoaded && !withScreens.length && <div className="side-empty">Здесь появятся интерфейсы приложений, когда их установят.</div>}
           </nav>
         )}
         <div className="sp" />
