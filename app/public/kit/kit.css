@@ -63,7 +63,7 @@
 
 /* шапка страницы */
 .y-page-header { display: flex; align-items: center; gap: var(--y-space-300); min-height: 64px; padding: 0 var(--y-space-600);
-  border-bottom: 1px solid var(--y-color-border); background: var(--y-color-bg-canvas); flex-wrap: wrap; }
+  border-bottom: 1px solid var(--y-color-border); background: var(--y-color-bg-side, var(--y-color-bg-canvas)); flex-wrap: wrap; }
 .y-page-header > .y-page-header__back { display: none; flex: none; margin-left: calc(-1 * var(--y-space-150)); }
 .y-page-header__title { font-size: var(--y-font-size-xl); font-weight: var(--y-font-weight-semibold); margin: 0; }
 .y-page-header__meta { color: var(--y-color-text-muted); font-size: var(--y-font-size-md); }
@@ -84,7 +84,7 @@
 }
 
 /* ════ 2. Действия ══════════════════════════════════════════════════════════ */
-.y-btn { --y-btn-bg: var(--y-color-bg-canvas); --y-btn-fg: var(--y-color-text); --y-btn-border: var(--y-color-border); --y-btn-hover: var(--y-color-bg-hover);
+.y-btn { --y-btn-bg: var(--y-color-bg-control, var(--y-color-bg-canvas)); --y-btn-fg: var(--y-color-text); --y-btn-border: var(--y-color-border-input, var(--y-color-border)); --y-btn-hover: var(--y-color-bg-hover);
   appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--y-space-150);
   height: var(--y-size-control-md); padding: 0 var(--y-space-300); border: var(--y-border-width) solid var(--y-btn-border); border-radius: var(--y-radius-md);
   background: var(--y-btn-bg); color: var(--y-btn-fg); font: inherit; font-size: var(--y-font-size-base); font-weight: var(--y-font-weight-medium);
@@ -129,7 +129,7 @@
 .y-input, .y-select, .y-textarea {
   appearance: none; -webkit-appearance: none; width: 100%; min-height: var(--y-size-control-md); padding: 0 var(--y-space-300);
   border: var(--y-border-width) solid var(--y-color-border-input); border-radius: var(--y-radius-md);
-  background-color: var(--y-color-bg-canvas); color: var(--y-color-text); font: inherit; font-size: var(--y-font-size-base);
+  background-color: var(--y-color-bg-control, var(--y-color-bg-canvas)); color: var(--y-color-text); font: inherit; font-size: var(--y-font-size-base);
   transition: border-color var(--y-motion-fast), box-shadow var(--y-motion-fast); }
 .y-input::placeholder, .y-textarea::placeholder { color: var(--y-color-text-subtle); }
 .y-input:hover, .y-select:hover, .y-textarea:hover { border-color: var(--y-color-border-strong); }
@@ -188,7 +188,7 @@
 
 /* флажок и радиокнопка — свой вид */
 .y-check, .y-radio { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; padding: 0; min-height: 0; border: 1.5px solid var(--y-color-border-strong);
-  background: var(--y-color-bg-canvas); display: inline-grid; place-content: center; cursor: pointer; vertical-align: -4px;
+  background: var(--y-color-bg-control, var(--y-color-bg-canvas)); display: inline-grid; place-content: center; cursor: pointer; vertical-align: -4px;
   transition: background var(--y-motion-fast), border-color var(--y-motion-fast); }
 .y-check { border-radius: 5px; }
 .y-radio { border-radius: 50%; }
@@ -267,7 +267,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 .y-calendar__day[disabled] { color: var(--y-color-text-disabled); cursor: not-allowed; background: none; }
 .y-calendar__foot { display: flex; gap: var(--y-space-200); margin-top: var(--y-space-200); padding-top: var(--y-space-200); border-top: 1px solid var(--y-color-border); align-items: center; }
 .y-timelist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: var(--y-space-200); width: 260px; max-width: 100%; box-sizing: border-box; max-height: 260px; overflow: auto; }
-.y-timelist button { appearance: none; -webkit-appearance: none; border: 1px solid var(--y-color-border); background: var(--y-color-bg-canvas); border-radius: var(--y-radius-sm); margin: 0; padding: 6px 0; min-width: 0; width: 100%;
+.y-timelist button { appearance: none; -webkit-appearance: none; border: 1px solid var(--y-color-border); background: var(--y-color-bg-control, var(--y-color-bg-canvas)); border-radius: var(--y-radius-sm); margin: 0; padding: 6px 0; min-width: 0; width: 100%;
   font: inherit; font-size: var(--y-font-size-md); color: var(--y-color-text); cursor: pointer; }
 .y-timelist button:hover { background: var(--y-color-bg-hover); }
 .y-timelist button[aria-selected="true"] { background: var(--y-color-accent); color: var(--y-color-accent-on); border-color: var(--y-color-accent); }
@@ -313,7 +313,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 .y-pagination { display: flex; align-items: center; gap: var(--y-space-100); font-size: var(--y-font-size-md); }
 .y-pagination__page { appearance: none; min-width: 32px; height: 32px; border: 1px solid transparent; background: none; border-radius: var(--y-radius-md); font: inherit; color: var(--y-color-text); cursor: pointer; }
 .y-pagination__page:hover { background: var(--y-color-bg-hover); }
-.y-pagination__page[aria-current="page"] { border-color: var(--y-color-border); background: var(--y-color-bg-canvas); font-weight: var(--y-font-weight-semibold); box-shadow: var(--y-shadow-sm); }
+.y-pagination__page[aria-current="page"] { border-color: var(--y-color-border); background: var(--y-color-bg-control, var(--y-color-bg-canvas)); font-weight: var(--y-font-weight-semibold); box-shadow: var(--y-shadow-sm); }
 .y-pagination__info { color: var(--y-color-text-muted); margin-right: auto; }
 
 /* пункт бокового меню */
@@ -339,7 +339,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 .y-steps__item[aria-current="step"]::before { border-color: var(--y-color-accent); background: var(--y-color-accent); color: var(--y-color-accent-on); }
 
 /* ════ 5. Отображение данных ════════════════════════════════════════════════ */
-.y-card { background: var(--y-color-bg-surface); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); }
+.y-card { background: var(--y-color-bg-surface); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); box-shadow: var(--y-shadow-card, none); }
 .y-card__head { padding: var(--y-space-300) var(--y-space-400); border-bottom: 1px solid var(--y-color-border); font-weight: var(--y-font-weight-semibold); display: flex; align-items: center; gap: var(--y-space-200); }
 .y-card__head > .y-btn--sm { margin-block: calc((var(--y-font-size-base) * var(--y-line-height) - var(--y-size-control-sm)) / 2); }
 .y-card__body { padding: var(--y-space-400); }
@@ -349,7 +349,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 .y-card--interactive:focus-visible { outline: var(--y-focus-width) solid var(--y-color-focus); }
 
 /* таблица данных */
-.y-table-wrap { overflow: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); background: var(--y-color-bg-surface); }
+.y-table-wrap { overflow: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg); background: var(--y-color-bg-surface); box-shadow: var(--y-shadow-card, none); }
 .y-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--y-font-size-base); }
 /* Многоколоночные таблицы не сжимаются на телефоне — прокручиваются вбок внутри .y-table-wrap (:where — легко перебить классом приложения). */
 :where(.y-table-wrap > .y-table:has(thead tr > :nth-child(4))) { min-width: 560px; }
@@ -357,7 +357,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 :where(.y-table-wrap > .y-table:has(thead tr > :nth-child(8))) { min-width: 960px; }
 :where(.y-table-wrap > .y-table:has(thead tr > :nth-child(10))) { min-width: 1120px; }
 /* шапка таблицы — цвета самой таблицы, как в таблицах «Плюс один» (07.12.2026) */
-.y-table th { position: sticky; top: 0; z-index: 1; background: var(--y-color-bg-surface); height: var(--y-size-row-head); padding: 0 var(--y-space-300); text-align: left;
+.y-table th { position: sticky; top: 0; z-index: 1; background: var(--y-color-bg-table-head, var(--y-color-bg-surface)); height: var(--y-size-row-head); padding: 0 var(--y-space-300); text-align: left;
   font-size: var(--y-font-size-sm); color: var(--y-color-text-muted); font-weight: var(--y-font-weight-medium); border-bottom: 1px solid var(--y-color-border); white-space: nowrap; }
 .y-table td { height: var(--y-size-row); padding: 0 var(--y-space-300); border-bottom: 1px solid var(--y-color-border); }
 .y-table tbody tr:last-child td { border-bottom: 0; }
@@ -443,7 +443,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 
 /* чип-фильтр (включается и выключается) */
 .y-chip { appearance: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--y-color-border); border-radius: var(--y-radius-pill);
-  background: var(--y-color-bg-canvas); color: var(--y-color-text); font: inherit; font-size: var(--y-font-size-md); cursor: pointer; white-space: nowrap; }
+  background: var(--y-color-bg-control, var(--y-color-bg-canvas)); color: var(--y-color-text); font: inherit; font-size: var(--y-font-size-md); cursor: pointer; white-space: nowrap; }
 .y-chip:hover { background: var(--y-color-bg-hover); }
 .y-chip[aria-pressed="true"] { background: var(--y-color-bg-inverse); color: var(--y-color-text-inverse); border-color: var(--y-color-bg-inverse); }
 .y-chip:focus-visible { outline: var(--y-focus-width) solid var(--y-color-focus); outline-offset: 1px; }
@@ -658,7 +658,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 /* ════ 8. Всплывающее ═══════════════════════════════════════════════════════ */
 /* диалог: <dialog class="y-dialog"> */
 /* окно — как диалоги «Плюс один» (07.12.2026): фон страницы и тонкая рамка, без светлой заливки */
-.y-dialog { border: 1px solid var(--y-color-border); padding: 0; border-radius: var(--y-radius-xl); background: var(--y-color-bg-canvas); color: var(--y-color-text); box-shadow: var(--y-shadow-lg);
+.y-dialog { border: 1px solid var(--y-color-border); padding: 0; border-radius: var(--y-radius-xl); background: var(--y-color-bg-dialog, var(--y-color-bg-canvas)); color: var(--y-color-text); box-shadow: var(--y-shadow-lg);
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 64px);
   /* верх окна закреплён (владелец 07.12.2026): при смене вкладки высота меняется, а окно не прыгает — растёт вниз */
   margin: 10vh auto auto; max-height: 85vh; }
@@ -676,7 +676,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 
 /* шторка (боковая панель справа): <dialog class="y-drawer"> */
 /* боковая панель — как карточка записи в «Плюс один» (07.12.2026): фон страницы, скругление слева, размытие позади */
-.y-drawer { border: 0; padding: 0; margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(440px, 100vw); background: var(--y-color-bg-canvas); color: var(--y-color-text);
+.y-drawer { border: 0; padding: 0; margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(440px, 100vw); background: var(--y-color-bg-dialog, var(--y-color-bg-canvas)); color: var(--y-color-text);
   box-shadow: var(--y-shadow-lg); border-left: 1px solid var(--y-color-border); border-radius: 16px 0 0 16px; }
 .y-drawer::backdrop { background: rgba(255, 255, 255, .6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 :root[data-theme="dark"] .y-drawer::backdrop { background: rgba(0, 0, 0, .5); }
@@ -712,7 +712,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 
 /* всплывающее окно у элемента и подсказка */
 /* всплывающее окно с полями — фон окна кита (bg-canvas, как у y-dialog и полей ввода), а не bg-overlay списков: в тёмной теме поля были «дырами» в сером (09.12.2026) */
-.y-popover { position: fixed; z-index: var(--y-z-dropdown); background: var(--y-color-bg-canvas); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg);
+.y-popover { position: fixed; z-index: var(--y-z-dropdown); background: var(--y-color-bg-dialog, var(--y-color-bg-canvas)); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg);
   box-shadow: var(--y-shadow-lg); padding: var(--y-space-300); min-width: 200px; max-width: min(var(--y-popover-max, 360px), calc(100vw - 16px)); animation: y-pop var(--y-motion-fast) var(--y-motion-ease); }
 .y-popover[data-wide], .y-popover--wide { --y-popover-max: 640px; }
 .y-tooltip { position: fixed; z-index: var(--y-z-tooltip); background: var(--y-color-bg-inverse); color: var(--y-color-text-inverse); font-size: var(--y-font-size-sm);

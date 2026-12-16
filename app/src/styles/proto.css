@@ -12,7 +12,7 @@
 /* Левое меню */
 .side { padding: 0 12px 12px; gap: 4px; }
 .sw { display: flex; gap: 8px; margin: 12px 0 10px; }
-.side { --seg: #f3f4f6; }
+.side { --seg: var(--y-color-segment-track, #e8ecf2); }
 :root[data-theme="dark"] .side { --seg: #1f1f1f; }
 /* Внизу — сотрудник: аватар и имя, справа «Выйти» (Ин-106). */
 .me-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
@@ -26,7 +26,7 @@
 
 .seg { flex: 1; display: flex; background: var(--seg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .seg button { flex: 1; border: 0; background: none; border-radius: 7px; padding: 6px 0; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; text-align: center; display: block; }
-.seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--t-shadow-ring); font-weight: 500; }
+.seg button.on { background: var(--y-color-segment-on, var(--bg)); color: var(--fg); box-shadow: var(--t-shadow-ring); font-weight: 500; }
 .gear { width: 40px; flex: none; border: 1px solid var(--line); border-radius: 10px; background: var(--seg); display: grid; place-items: center; color: var(--muted); cursor: pointer; padding: 0; text-decoration: none; }
 .gear:hover { color: var(--fg); }
 .gear svg { width: 16px; height: 16px; }
