@@ -13,7 +13,8 @@
 //                                событие y-menu на кнопке, detail — строка value выбранного пункта
 //   [data-y-popover="#id"]     → привязанное всплывающее окно .y-popover у элемента (Y.popover(pop, anchor, opts))
 //   .y-table__expand           → раскрывающаяся строка таблицы (.y-tr--open + .y-tr--detail); событие y-expand
-//   .y-sortable                → перетаскивание строк списка (ручка .y-sortable__handle, ↑/↓ и Space/Enter); событие y-reorder {from, to, order}
+//   .y-sortable                → перетаскивание строк списка (ручка .y-sortable__handle, ↑/↓ и Space/Enter); событие y-reorder {from, to, order};
+//                                data-y-manual на списке — строки не двигаются, переставляет приложение (React)
 //   .y-tag__x / .y-tag--link   → удаление тега (событие y-tag-remove {value}) и клик по тегу-ссылке (событие y-open {value, href, label})
 //   .y-search input            → крестик «очистить»
 //   [role=tablist]             → стрелки клавиатуры
@@ -689,7 +690,9 @@
   const sortItems = (list) => [...list.children].filter((x) => !x.classList.contains('y-sortable__drop') && !x.hidden);
   function emitReorder(list, from, to) {
     if (from === to || from < 0 || to < 0) return;
-    const order = sortItems(list).map((x, i) => x.dataset.id ?? String(i));
+    let order = sortItems(list).map((x, i) => x.dataset.id ?? String(i));
+    // data-y-manual: строки не двигались (их переставит приложение) — порядок «как будет».
+    if (list.hasAttribute('data-y-manual')) { const [x] = order.splice(from, 1); order.splice(to, 0, x); }
     list.dispatchEvent(new CustomEvent('y-reorder', { bubbles: true, detail: { from, to, order } }));
   }
   document.addEventListener('pointerdown', (e) => {
@@ -723,13 +726,17 @@
       g.removeEventListener('pointermove', move);
       g.removeEventListener('pointerup', up);
       g.removeEventListener('pointercancel', up);
-      ph.replaceWith(item);
+      // data-y-manual (разметку ведёт React): строка остаётся на месте, приложение переставит её по y-reorder.
+      const manual = list.hasAttribute('data-y-manual');
+      const to = manual
+        ? [...list.children].filter((x) => x !== item && !x.hidden && (x === ph || !x.classList.contains('y-sortable__drop'))).indexOf(ph)
+        : -1;
+      if (manual) ph.remove(); else ph.replaceWith(item);
       delete item.dataset.lift;
       item.setAttribute('aria-grabbed', 'false');
       item.style.top = '';
-      const to = sortItems(list).indexOf(item);
       g.focus({ preventScroll: true });
-      emitReorder(list, from, to);
+      emitReorder(list, from, manual ? to : sortItems(list).indexOf(item));
     };
     g.addEventListener('pointermove', move);
     g.addEventListener('pointerup', up);
@@ -741,7 +748,9 @@
     const handle = item.querySelector('.y-sortable__handle');
     const onHandle = !!e.target.closest?.('.y-sortable__handle');
     const grabbed = item.getAttribute('aria-grabbed') === 'true' && !item.hasAttribute('data-lift');
-    if (onHandle && (e.key === ' ' || e.key === 'Enter')) {
+    const manual = list.hasAttribute('data-y-manual');
+    // С data-y-manual «взять и нести» клавишами нет: стрелки на ручке сразу дают y-reorder.
+    if (onHandle && (e.key === ' ' || e.key === 'Enter') && !manual) {
       e.preventDefault();
       if (!grabbed) {
         item._yKbFrom = sortItems(list).indexOf(item);
@@ -771,6 +780,7 @@
     const to = from + (e.key === 'ArrowUp' ? -1 : 1);
     if (to < 0 || to >= rows.length) return;
     e.preventDefault();
+    if (manual) { emitReorder(list, from, to); return; }
     list.insertBefore(item, e.key === 'ArrowUp' ? rows[to] : rows[to].nextElementSibling);
     (handle || e.target).focus({ preventScroll: true });
     if (!grabbed) emitReorder(list, from, to);
