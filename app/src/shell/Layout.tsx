@@ -1,91 +1,120 @@
-// Оболочка шаблона в стиле «Окна Rabot» (crm_core, 20.11; 06-ui.md, Ин-02): меню слева 288 px — знак, «Главная»,
-// объекты группами, справочники, экраны приложений разделами; внизу — «Настроить меню», «Настройка» (если есть вход
-// в /config_core), «Учётная запись» и «Выйти». Шапка 64 px — путь, действия страницы и колокольчик уведомлений.
-// На телефоне меню выдвижное.
-import { Bell, ChevronDown, ChevronRight, House, LogOut, Menu, Settings, SlidersHorizontal, UserRound } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+// Оболочка шаблона main 2.0 — по прототипу интерфейса ядра (yadro-ui, 20–22.11.2026, «Окно Rabot»): слева
+// переключатель «Меню | Чаты» и шестерёнка настройки (знака «// ядро» нет с 2.1.2 — как в Telegram); в «Меню» — разделы
+// (Оргструктура и активные приложения со своими экранами; справочники в левое меню не выносятся); шестерёнка —
+// «Настройка» ядра у каждого сотрудника (первый раздел — «Аккаунт», Ин-106); внизу (кроме «Чатов») аватар, имя и «Выйти».
+// Шапка 64 px — заголовок и действия. Объекты и записи по-прежнему открываются по адресам /o/, /r/ (Ин-63).
+import { ArrowLeft, ChevronDown, ChevronRight, LogOut, Network, Settings, Shield, Users } from 'lucide-react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { shell } from '../bridge.ts';
+import { ChatList, chatsApp } from '../chats/Chats.tsx';
 import { linkProps, navigate, useRoute } from '../router.ts';
 import { logout, useApp } from '../state.tsx';
 import { ScreenIcon } from './icons.tsx';
-import { MenuSettings } from './MenuSettings.tsx';
-import { menuGroups, objectIcon, screenPath, screensOf } from './menu.ts';
+import { activeScreenIndex, screenPath, screensOf } from './menu.ts';
+import { Ava, useMyPhoto } from './photos.tsx';
 
 export interface Crumb { title: string; to?: string }
 
 export const LOGO = './brand/logo.svg';
 export const BRAND = 'Плюс один';
 
-export function Layout({ crumbs, actions, children, fill }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean }) {
+export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTick }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean; bare?: boolean; nochrome?: boolean; openTick?: number }) {
   const app = useApp();
-  const { me, model, apps, settings, saveSettings, unread, notifications } = app;
+  const { me, apps, settings, saveSettings } = app;
   const route = useRoute();
   const [open, setOpen] = useState(false);
-  const [tune, setTune] = useState(false);
-  const { groups, directories } = menuGroups(model.objects, apps, settings.hidden);
+  const myPhoto = useMyPhoto();
+  // Телефон — как в «Настройках» и «Чатах» (по-телеграмному): меню на весь экран; вход на «/» начинается с меню;
+  // в «Чатах» без открытого чата список занимает весь экран; слева сверху «←»: первый уровень → меню, глубже → назад.
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 760px)');
+    const on = () => { setPhone(q.matches); if (!q.matches) setOpen(false); };
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  }, []);
+  useEffect(() => { setOpen(false); }, [route.raw]);
+  useEffect(() => { if (openTick) setOpen(true); }, [openTick]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  const chats = route.path === '/chats';
+  const listOnly = chats && phone && !route.hash.replace(/^\//, '');
+  const rootMenu = !chats && phone && route.path === '/' && !route.query.get('rec');
+  const fullMenu = listOnly || rootMenu;
+  const back = crumbs.length > 1 ? crumbs[crumbs.length - 2]?.to : undefined;
   const isOpen = (k: string, dflt: boolean) => settings.open?.[k] ?? dflt;
   const toggle = (k: string, dflt: boolean) => saveSettings({ open: { ...(settings.open ?? {}), [k]: !isOpen(k, dflt) } });
-  const objActive = (key: string) => route.path === `/o/${key}` || route.path === `/o/${encodeURIComponent(key)}`;
   const close = () => setOpen(false);
-  // Заголовок вкладки — последняя крошка (Ин-66).
   const last = crumbs[crumbs.length - 1]?.title;
-  useEffect(() => { shell.title(last && last !== 'Главная' ? `${last} — ${BRAND}` : BRAND); }, [last]);
+  useEffect(() => { shell.title(last ? `${last} — ${BRAND}` : BRAND); }, [last]);
 
-  const nav = (to: string, icon: ReactNode, title: string, active: boolean, extra?: ReactNode) => (
-    <a key={to} className={`nav${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined} {...linkProps(to)} onClickCapture={close}>
-      {icon}<span className="t">{title}</span>{extra}
+  const nav = (to: string, icon: ReactNode, title: string, active: boolean, key = to) => (
+    <a key={key} className={`nav${active ? ' on' : ''}`} aria-current={active ? 'page' : undefined} {...linkProps(to)} onClickCapture={close}>
+      {icon}<span className="t">{title}</span>
     </a>
   );
-  const section = (k: string, title: string, dflt: boolean, body: ReactNode, icon?: ReactNode) => (
+  const section = (k: string, title: string, dflt: boolean, body: ReactNode) => (
     <div key={k}>
-      <button className="nav sec-head" aria-expanded={isOpen(k, dflt)} onClick={() => toggle(k, dflt)}>
-        {isOpen(k, dflt) ? <ChevronDown /> : <ChevronRight />}{icon}<span className="t">{title}</span>
+      <button className="nav appsec" aria-expanded={isOpen(k, dflt)} onClick={() => toggle(k, dflt)}>
+        {isOpen(k, dflt) ? <ChevronDown /> : <ChevronRight />}<span className="t">{title}</span>
       </button>
-      {isOpen(k, dflt) && <div className="sub">{body}</div>}
+      {isOpen(k, dflt) && <div className="appsub">{body}</div>}
     </div>
   );
+  // В меню — только активные приложения со своими экранами; приложение чатов живёт во вкладке «Чаты».
+  const chatsCode = chatsApp(apps)?.app.code;
+  const withScreens = apps.filter((a) => a.status === 'active' && a.menu.length > 0 && a.code !== chatsCode);
+  const toConfig = (path: string) => (e: MouseEvent) => { e.preventDefault(); close(); void navigate(path); };
 
   return (
     <div className="app">
-      {open && <div className="scrim" onClick={close} />}
-      <aside className={`side${open ? ' open' : ''}`} aria-label="Меню">
-        <div className="brand"><img src={LOGO} alt="" /><span>{BRAND}</span></div>
-        <nav className="side-nav" aria-label="Разделы">
-          {nav('/', <House />, 'Главная', route.path === '/')}
-          {groups.map((g) => (
-            <div key={g.key} role="group" aria-label={g.title}>
-              <div className="sgroup">{g.title}</div>
-              {g.list.map((o) => { const I = objectIcon(o); return nav(`/o/${encodeURIComponent(o.key)}`, <I />, o.title, objActive(o.key)); })}
-            </div>
-          ))}
-          {directories.length > 0 && (
-            <div className="sgap">
-              {section('dir', 'Справочники', false, directories.map((o) => { const I = objectIcon(o); return nav(`/o/${encodeURIComponent(o.key)}`, <I />, o.title, objActive(o.key)); }))}
-            </div>
-          )}
-          {apps.some((a) => a.menu.length) && (
-            <div role="group" aria-label="Приложения">
-              <div className="sgroup">Приложения</div>
-              {apps.filter((a) => a.menu.length).map((a) => {
-                const items = screensOf(a);
-                const one = items.length === 1 ? items[0] : undefined;
-                if (one) return nav(screenPath(a.code, one), <ScreenIcon app={a.code} icon={one.icon} />, a.title, route.path.startsWith(screenPath(a.code, one)));
-                return section(`app:${a.code}`, a.title, true, items.map((m) => nav(screenPath(a.code, m), <ScreenIcon app={a.code} icon={m.icon} />, m.title, route.path === screenPath(a.code, m))));
-              })}
-            </div>
-          )}
-        </nav>
-        <div className="sp" />
-        <div className="side-foot">
-          <button className="nav" onClick={() => { close(); setTune(true); }}><SlidersHorizontal /><span className="t">Настроить меню</span></button>
-          {me.config && <a className="nav" href="/config_core" onClick={(e) => { e.preventDefault(); void navigate('/config_core'); }}><Settings /><span className="t">Настройка</span></a>}
-          <a className="nav" href="/account" onClick={(e) => { e.preventDefault(); void navigate('/account'); }}><UserRound /><span className="t">{me.title}</span></a>
-          <button className="nav" onClick={logout}><LogOut /><span className="t">Выйти</span></button>
+      <aside className={`side${open || fullMenu ? ' open' : ''}${fullMenu ? ' full' : ''}`} aria-label="Меню">
+        <div className="sw">
+          <div className="seg" role="tablist" aria-label="Меню или чаты">
+            <button role="tab" aria-selected={!chats} className={chats ? '' : 'on'} onClick={() => { if (chats) void navigate('/'); }}>Меню</button>
+            <button role="tab" aria-selected={chats} className={chats ? 'on' : ''} onClick={() => { if (!chats) void navigate('/chats'); }}>Чаты</button>
+          </div>
+          {/* «Настройка» — у всех: без флажков в ней только «Аккаунт» (Ин-106). */}
+          <a className="gear" href="/config_core" title="Настройки" aria-label="Настройки" onClick={toConfig('/config_core')}><Settings /></a>
         </div>
+        {chats ? <ChatList onPick={close} /> : (
+          <nav className="side-nav" aria-label="Разделы">
+            {section('org', 'Оргструктура', true, <>
+              {nav('/org/employees', <Users />, 'Сотрудники', route.path === '/org/employees' || route.path === '/')}
+              {nav('/org/structure', <Network />, 'Структура', route.path === '/org/structure')}
+              {/* По me.config: право на сами «Роли» под сессией шаблона не видно — ядро показывает права настройки как «нет»
+                  (А-33, GET /me); без права на роли настройка ответит «Нет прав на этот раздел». */}
+              {me.config
+                ? <a className="nav" href="/config_core/settings/roles" onClick={toConfig('/config_core/settings/roles')}><Shield /><span className="t">Роли</span></a>
+                : null}
+            </>)}
+            {withScreens.map((a) => {
+              const items = screensOf(a, apps);
+              if (!items.length) return null;
+              const activeIdx = activeScreenIndex(a.code, items, route.path, route.hash, apps);
+              return section(`app:${a.code}`, a.title, activeIdx >= 0, items.map((m, idx) =>
+                nav(screenPath(a.code, m), <ScreenIcon app={a.code} icon={m.icon} />, m.title, idx === activeIdx, `${a.code}:${idx}:${m.path}`)));
+            })}
+            {app.appsLoaded && !withScreens.length && <div className="side-empty">Здесь появятся интерфейсы приложений, когда их установят.</div>}
+          </nav>
+        )}
+        <div className="sp" />
+        {!chats && (
+          <div className="me-row">
+            <div className="nav me">
+              <Ava name={me.title} photo={myPhoto} /><span className="t">{me.title}</span>
+            </div>
+            <button className="gear me-gear" title="Выйти" aria-label="Выйти" onClick={logout}><LogOut /></button>
+          </div>
+        )}
       </aside>
       <div className="main">
-        <header className="top">
-          <button className="btn icon ghost burger" aria-label="Меню" onClick={() => setOpen(true)}><Menu /></button>
+        <header className={`top${bare ? ' bare' : ''}${chats || nochrome ? ' nochrome' : ''}`}>
+          <button className="btn icon ghost burger" aria-label={back ? 'Назад' : 'Меню'} onClick={() => (back ? void navigate(back) : setOpen(true))}><ArrowLeft /></button>
           <nav className="crumbs" aria-label="Путь">
             {crumbs.map((c, i) => (
               <span key={i} className="crumb">
@@ -96,13 +125,9 @@ export function Layout({ crumbs, actions, children, fill }: { crumbs: Crumb[]; a
           </nav>
           <div className="sp" />
           {actions}
-          {notifications && <a className={`btn icon ghost bell${route.path === '/notifications' ? ' on' : ''}`} aria-label={unread ? `Уведомления: ${unread}` : 'Уведомления'} title="Уведомления" {...linkProps('/notifications')}>
-            <Bell />{unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
-          </a>}
         </header>
         <main className={`content${fill ? ' fill' : ''}`}>{children}</main>
       </div>
-      {tune && <MenuSettings onClose={() => setTune(false)} />}
     </div>
   );
 }

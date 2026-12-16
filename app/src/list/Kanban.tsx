@@ -86,7 +86,7 @@ export function KanbanBoard({ o, field, view, items, refs, onOpen, onMoved, setG
       {groupFields.length > 1 && (
         <div className="row-flex">
           <span className="muted small">Колонки по полю</span>
-          <select aria-label="Поле канбана" style={{ width: 'auto' }} value={field.id} onChange={(e) => setGroupBy(e.target.value)}>
+          <select className="y-select" aria-label="Поле канбана" style={{ width: 'auto' }} value={field.id} onChange={(e) => setGroupBy(e.target.value)}>
             {groupFields.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}
           </select>
         </div>

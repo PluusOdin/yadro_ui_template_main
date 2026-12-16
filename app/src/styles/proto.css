@@ -1,0 +1,92 @@
+/* Прототип интерфейса ядра (yadro-ui/web/style.css, 20–22.11.2026) — то, чем main 2.0 отличается от main 1.0:
+   знак «// ядро», переключатель «Меню | Чаты» с шестерёнкой, разделы меню, «Оргструктура», размеры «Окна Rabot».
+   Токены --t-* — из прототипа (на них написан перенесённый макет «Чатов»). */
+:root {
+  --t-fs-10:10px; --t-fs-11:11px; --t-fs-11h:11.5px; --t-fs-12:12px; --t-fs-12h:12.5px; --t-fs-13:13px; --t-fs-13h:13.5px; --t-fs-14:14px; --t-fs-14h:14.5px; --t-fs-15:15px; --t-fs-16:16px; --t-fs-20:20px; --t-fs-22:22px;
+  --t-r-2:2px; --t-r-4:4px; --t-r-5:5px; --t-r-6:6px; --t-r-7:7px; --t-r-8:8px; --t-r-10:10px; --t-r-12:12px; --t-r-14:14px; --t-r-16:16px; --t-r-20:20px; --t-r-pill:999px; --t-r-round:50%;
+  --t-sp-2:2px; --t-sp-4:4px; --t-sp-5:5px; --t-sp-6:6px; --t-sp-8:8px; --t-sp-9:9px; --t-sp-10:10px; --t-sp-12:12px; --t-sp-14:14px; --t-sp-16:16px; --t-sp-18:18px; --t-sp-24:24px; --t-sp-28:28px;
+  --t-shadow-ring:0 1px 2px rgba(15,23,42,.08),0 0 0 1px var(--line);
+  --mk:#fde68a;
+}
+
+/* Левое меню */
+.side { padding: 0 12px 12px; gap: 4px; }
+.sw { display: flex; gap: 8px; margin: 12px 0 10px; }
+/* Подложка переключателя и шестерёнки — цвета прототипа 1:1 (yadro-ui/web/style.css), не «утопленный фон» кита. */
+.side { --seg: #f3f4f6; }
+:root[data-theme="dark"] .side { --seg: #1f1f1f; }
+/* Внизу — сотрудник: аватар и имя, справа «Выйти» (Ин-106). */
+.me-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.nav.me { flex: 1; min-width: 0; gap: 10px; padding: 6px 8px; cursor: default; }
+.nav.me:hover { background: none; }
+.nav.me .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav.me .ava { width: 28px; height: 28px; font-size: 11px; flex: none; }
+.me-gear { height: 40px; }
+
+.seg { flex: 1; display: flex; background: var(--seg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.seg button { flex: 1; border: 0; background: none; border-radius: 7px; padding: 6px 0; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.seg button.on { background: var(--bg); color: var(--fg); box-shadow: var(--t-shadow-ring); font-weight: 500; }
+.gear { width: 40px; flex: none; border: 1px solid var(--line); border-radius: 10px; background: var(--seg); display: grid; place-items: center; color: var(--muted); cursor: pointer; padding: 0; text-decoration: none; }
+.gear:hover { color: var(--fg); }
+.gear svg { width: 16px; height: 16px; }
+.side-empty { color: var(--muted); font-size: 13px; line-height: 1.45; padding: 8px 12px; }
+.nav { gap: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; min-height: 40px; }
+.nav svg { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
+.nav.appsec { font-weight: 500; }
+.nav.dim { color: var(--muted); }
+.nav.out { margin-top: 8px; }
+.appsub { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 14px; padding-left: 10px; border-left: 1px solid var(--line); }
+.appsub .nav { min-height: 36px; padding: 8px 10px; font-size: 13.5px; }
+.chside { display: flex; flex-direction: column; min-height: 0; }
+
+/* Шапка: у «Чатов» и fill-экранов на ПК её нет; на телефоне для fill-экранов остаётся компактная шапка с бургером и заголовком. */
+.top.bare { display: none; }
+@media (max-width: 760px) {
+  .top.bare { display: flex; min-height: 48px; padding: 6px 16px; }
+  .top.bare:not(.nochrome) + .content.fill, .top.bare:not(.nochrome) ~ .content.fill { height: calc(100vh - 48px); height: calc(100dvh - 48px); }
+}
+.content.fill:has(.chview) { padding: 0; }
+.chview { height: 100%; min-height: 100dvh; display: flex; flex-direction: column; }
+
+/* Оргструктура */
+.org { display: flex; flex-direction: column; gap: 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters select, .filters .y-select, .filters input { width: auto; flex: 1 1 160px; min-width: 0; height: 40px; }
+.org-tbl table { min-width: 640px; }
+.org-tbl td { height: 46px; }
+.org-tbl tr.click { cursor: pointer; }
+.org-tbl tr.click:hover td { background: var(--hover-soft); }
+.org-tbl td.chev { width: 24px; color: var(--muted); }
+.org-tbl td.chev svg { width: 16px; height: 16px; }
+.ava { width: 30px; height: 30px; border-radius: 50%; background: var(--hover); color: var(--fg); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none; overflow: hidden; }
+.ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.who .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.dchip { border: 1px solid var(--line); background: var(--seg); border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
+.tree { display: flex; flex-direction: column; gap: 8px; }
+.tree .kids { margin-left: 22px; padding-left: 14px; border-left: 1px dashed var(--line); display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.dcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
+.dcard .hd { display: flex; align-items: center; gap: 10px; }
+.dcard .hd h3 { margin: 0; font-size: 14.5px; font-weight: 600; flex: 1; min-width: 0; }
+.dcard .hd h3 a { color: var(--fg); text-decoration: none; }
+.dcard .hd h3 a:hover { text-decoration: underline; }
+.dcard .meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); margin-top: 6px; padding-left: 28px; }
+.dcard .meta > span { display: inline-flex; align-items: center; gap: 5px; }
+.dcard .meta svg { width: 14px; height: 14px; }
+.tg { border: 0; background: none; padding: 2px; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
+.tg svg { width: 16px; height: 16px; }
+.tg.none { visibility: hidden; }
+@media (max-width: 640px) { .tree .kids { margin-left: 8px; padding-left: 8px; } }
+.seg button { text-align: center; display: block; }
+/* «Чаты»: список целиком, левое меню прокручивается; «Выйти» — после списка, как в прототипе. */
+.side:has(.chside) .sp { display: none; }
+.chside { flex: none; }
+/* В «Чатах» .sub — подпись (как в прототипе), а не вложенное меню. */
+.chview .sub { border: 0; margin: 0; padding: 0; color: var(--muted); font-size: 13.5px; }
+.chview .ch-emptyst .sub { max-width: 420px; }
+.top.bare + .content.fill, .top.bare ~ .content.fill { height: 100vh; height: 100dvh; }
+/* Телефон: пункты полноэкранного меню крупнее под палец (как в «Настройках»). */
+@media (max-width: 760px) {
+  .side .nav, .side .appsub .nav { min-height: 44px; font-size: 15px; }
+}

@@ -14,18 +14,17 @@ import { setZone } from './time.ts';
 export interface Settings {
   theme?: 'light' | 'dark' | 'system';
   timezone?: string;
-  /** Объекты, скрытые из меню. */
-  hidden?: string[];
   /** Последний открытый вид объекта. */
   lastView?: Record<string, string>;
-  /** Раскрытые разделы меню: приложения, «Справочники». */
+  /** Раскрытые разделы меню (Оргструктура, приложения). */
   open?: Record<string, boolean>;
 }
 const READ_ONLY = ['theme', 'timezone'] as const;
 
 /** Пункт меню экрана (Пр-22, Пр-61): иконка, группа, порядок, описание, режим области (Ин-69). */
 export interface MenuItem { title: string; path: string; icon?: string; group?: string; order?: number; description?: string; mode?: 'auto' | 'fill' }
-export interface AppMenu { code: string; title: string; status: string; menu: MenuItem[] }
+/** ui — раздел манифеста как есть, с подсказками для main (Пр-78), например ui.chats — место чатов. */
+export interface AppMenu { code: string; title: string; status: string; menu: MenuItem[]; ui?: Record<string, unknown> | null }
 export interface ToastAction { label: string; run: () => void }
 interface Toast { id: number; text: string; bad: boolean; action?: ToastAction }
 
@@ -47,10 +46,8 @@ interface Ctx {
   settings: Settings;
   saveSettings(patch: Partial<Settings>): void;
   apps: AppMenu[];
-  /** Объект «Уведомления» есть в модели: с ядра 0.27.0 он ставится по требованию (Д-82) — без него колокольчика нет. */
-  notifications: boolean;
-  unread: number;
-  refreshUnread(): void;
+  /** Список приложений уже пришёл (или не пришёл с ошибкой): до этого режим экрана приложения неизвестен. */
+  appsLoaded: boolean;
   toast(text: string, bad?: boolean, action?: ToastAction): void;
   fail(e: unknown): void;
   /** Подтверждение: true — да. */
@@ -66,12 +63,6 @@ export const useApp = (): Ctx => {
   if (!c) throw new Error('Нет контекста приложения');
   return c;
 };
-
-/** Есть ли в модели объект ядра «Уведомления» (Д-82, Ин-10) — как в интерфейсе ядра. */
-export const hasNotifications = (m: ModelM | null): boolean => !!m?.objects.some((o) => o.coreType === 'notification' && o.owner === 'core' && !o.deleted);
-
-/** Условие «мои непрочитанные» (Ин-10). */
-export const unreadWhere = (employee: string) => [{ field: 'read', op: 'eq', value: false }, { field: 'responsible', op: 'eq', value: employee }];
 
 function Toasts({ list }: { list: Toast[] }) {
   return (
@@ -113,14 +104,26 @@ function AskDialog({ a, close }: { a: AskState; close: (v: string | boolean | nu
   );
 }
 
-export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
-  const [model, setModel] = useState<ModelM | null>(null);
-  const [settings, setSettings] = useState<Settings>({});
+export interface AppInit {
+  model: ModelM;
+  settings: Settings;
+  settingsOk: boolean;
+  /** null — список приложений при старте не пришёл: провайдер запросит его сам. */
+  apps: AppMenu[] | null;
+}
+
+export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; children: ReactNode }) {
+  const [model, setModel] = useState<ModelM | null>(init?.model ?? null);
+  const [settings, setSettings] = useState<Settings>(() => {
+    if (init?.settingsOk) setZone(init.settings.timezone);
+    return init?.settings ?? {};
+  });
   // null — настройки ещё не пришли; false — не загрузились: тогда не сохраняем, чтобы не затереть их на сервере.
-  const [settingsOk, setSettingsOk] = useState<boolean | null>(null);
-  const current = useRef<Settings>({});
-  const [apps, setApps] = useState<AppMenu[]>([]);
-  const [unread, setUnread] = useState(0);
+  const [settingsOk, setSettingsOk] = useState<boolean | null>(init ? init.settingsOk : null);
+  const current = useRef<Settings>(init?.settings ?? {});
+  const [apps, setApps] = useState<AppMenu[]>(init?.apps ?? []);
+  const [appsLoaded, setAppsLoaded] = useState(init?.apps != null);
+  const appsOnce = useRef(init?.apps != null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asks, setAsks] = useState<AskState[]>([]);
   const seq = useRef(0);
@@ -137,40 +140,41 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   const closeAsk = useCallback((v: string | boolean | null) => setAsks((l) => { l[0]?.resolve(v); return l.slice(1); }), []);
 
   const loadModel = useCallback(async () => { setModel(await call<ModelM>('GET', '/model')); }, []);
-  const loadApps = useCallback(() => call<{ items: AppMenu[] }>('GET', '/apps').then((r) => setApps(r.items), () => setApps([])), []);
-  // Только свои уведомления (Ин-10): адресат — запись «Сотрудники» вошедшего.
-  const notifications = hasNotifications(model);
-  const notifRef = useRef(false);
-  notifRef.current = notifications;
-  const refreshUnread = useCallback(() => {
-    if (!me.employee || !notifRef.current) { setUnread(0); return; }
-    call<{ count?: number }>('POST', '/objects/notification/records/query', { body: { where: unreadWhere(me.employee), count: true, limit: 1 } })
-      .then((r) => setUnread(r.count ?? 0), () => setUnread(0));
-  }, [me.employee]);
+  // Сбой /apps не обнуляет список: иначе пропали бы меню и место чатов, а открытые экраны fill пересоздались бы в режиме
+  // auto. Первый список — до трёх попыток через секунду; не пришёл — экраны открываются без него (режим auto).
+  const loadApps = useCallback(async () => {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await call<{ items: AppMenu[] }>('GET', '/apps');
+        setApps(r.items);
+        break;
+      } catch {
+        if (appsOnce.current || i >= 2) break;
+        await new Promise((ok) => setTimeout(ok, 1000));
+      }
+    }
+    appsOnce.current = true;
+    setAppsLoaded(true);
+  }, []);
 
   useEffect(() => {
-    loadModel().catch(fail);
-    call<Settings>('GET', '/me/settings').then(
-      (s) => { current.current = s; setSettings(s); setZone(s.timezone); setSettingsOk(true); },
-      () => setSettingsOk(false),
-    );
-    void loadApps();
-    refreshUnread();
-    // Уведомления — раз в минуту; модель и приложения — при возврате на вкладку: заголовок версии модели (Ин-18)
-    // из рамки шаблона не виден — ядро не открывает его для чужого источника.
-    const t = setInterval(refreshUnread, 60_000);
+    if (!init) {
+      loadModel().catch(fail);
+      call<Settings>('GET', '/me/settings').then(
+        (s) => { current.current = s; setSettings(s); setZone(s.timezone); setSettingsOk(true); },
+        () => setSettingsOk(false),
+      );
+      void loadApps();
+    } else if (init.apps == null) void loadApps();
+    // Модель и приложения — при возврате на вкладку: заголовок версии модели (Ин-18) из рамки шаблона не виден.
     const vis = () => {
       if (document.visibilityState !== 'visible') return;
-      refreshUnread();
       loadModel().catch(() => undefined);
       void loadApps();
     };
     document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
-  }, [loadModel, loadApps, refreshUnread, fail]);
-
-  // Модель пришла или изменилась: объект «Уведомления» мог появиться или пропасть — счётчик заново.
-  useEffect(() => { refreshUnread(); }, [notifications, refreshUnread]);
+    return () => { document.removeEventListener('visibilitychange', vis); };
+  }, [init, loadModel, loadApps, fail]);
 
   const saveSettings = useCallback((patch: Partial<Settings>) => {
     const next = { ...current.current, ...patch };
@@ -185,12 +189,12 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
     me, model,
     // По основному ключу, а если его сменили — по любому ID объекта (Д-22): ссылка с прежним ID не ломается.
     object: (key) => model.objects.find((o) => o.key === key && !o.deleted) ?? model.objects.find((o) => !o.deleted && o.ids?.some((x) => x.id === key)),
-    settings, saveSettings, apps, notifications, unread, refreshUnread, toast, fail, reloadModel: loadModel,
+    settings, saveSettings, apps, appsLoaded, toast, fail, reloadModel: loadModel,
     confirm: async (a) => (await ask(a)) === true,
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
-  } : null), [me, model, settings, saveSettings, apps, notifications, unread, refreshUnread, toast, fail, loadModel, ask]);
+  } : null), [me, model, settings, saveSettings, apps, appsLoaded, toast, fail, loadModel, ask]);
 
-  if (!value) return <div className="center"><div className="muted">Загрузка…</div><Toasts list={toasts} /></div>;
+  if (!value) return <div className="center"><span className="y-spinner" aria-label="Загрузка" /><Toasts list={toasts} /></div>;
   return (
     <AppCtx.Provider value={value}>
       {children}

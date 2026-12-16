@@ -157,7 +157,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   return (
     <Layout crumbs={trash ? [{ title: o.title, to: `/o/${encodeURIComponent(o.key)}` }, { title: 'Корзина' }] : [{ title: o.title }]} actions={actions}>
       <div className="tools">
-        <select aria-label="Вид" value={view.id ?? ''} style={{ width: 'auto' }} onChange={(e) => pickView(views.find((v) => v.id === e.target.value) ?? defaultView(o))}>
+        <select className="y-select" aria-label="Вид" value={view.id ?? ''} style={{ width: 'auto' }} onChange={(e) => pickView(views.find((v) => v.id === e.target.value) ?? defaultView(o))}>
           {!views.some((v) => v.id === null) && <option value="">Все записи</option>}
           {views.map((v) => <option key={v.id} value={v.id ?? ''}>{v.title}{v.shared ? '' : ' · мой'}</option>)}
         </select>

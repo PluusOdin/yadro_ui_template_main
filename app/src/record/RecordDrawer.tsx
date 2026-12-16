@@ -192,8 +192,6 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
       const r = await call<{ state: 'done' | 'skipped'; reason: string | null }>('POST', `/robots/${b.id}/run`, { body: { record: rec.id } });
       if (r.state === 'skipped') app.toast(`«${b.title}»: условие не выполнено`, true);
       else app.toast(`«${b.title}» выполнен`);
-      // Робот мог прислать уведомление — счётчик колокольчика сразу.
-      app.refreshUnread();
       onChanged();
       await load();
     } catch (e) { app.fail(e); }
@@ -358,7 +356,7 @@ function RelatedSection({ rec, other, f }: { rec: Rec; other: ObjectM; f: FieldM
     call<ListOut>('POST', `/objects/${other.key}/records/query`, { body: { where: [{ field: f.id, op: 'eq', value: rec.id }], limit: 20, fields: cols.map((x) => x.id) } })
       .then(setData, (e) => setErr(errorText(e)));
   }, [rec.id, rec.version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const add = () => navigate(`/o/${other.key}?rec=new&f.${encodeURIComponent(f.id)}=${rec.id}`);
+  const add = () => navigate(`/o/${encodeURIComponent(other.key)}?rec=new&f.${encodeURIComponent(f.id)}=${rec.id}`);
   return (
     <section className="sec">
       <h2>{other.title} · {f.title}</h2>

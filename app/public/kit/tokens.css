@@ -1,0 +1,185 @@
+/* Кит Ядра, версия 2 — переменные (проба 05.12.2026).
+   Три уровня:
+     1) примитивы  --y-p-*      — палитра и шкалы; только внутри кита, приложения их НЕ используют;
+     2) смысловые  --y-color-*, --y-font-*, --y-space-*, --y-radius-*, --y-shadow-*, --y-z-*, --y-motion-*, --y-size-* —
+                   публичный контракт: ими пишут приложения и их переопределяет шаблон интерфейса;
+     3) элементов  --y-btn-*, --y-input-*, … — в kit.css, у тех элементов, которым нужна тонкая настройка.
+   Формула имени: --y-{категория}-{роль}[-{вариант}][-{состояние}], например --y-color-danger-subtle, --y-color-bg-hover.
+   Переменные версии 1 (--y-bg, --y-fg, --y-accent …) сохранены как псевдонимы внизу — классы v1 работают без изменений. */
+
+@font-face { font-family: "Manrope"; src: url(manrope.ttf) format("truetype"); font-weight: 200 800; font-display: swap; }
+
+/* ── 1. Примитивы ─────────────────────────────────────────────────────────── */
+:root {
+  /* нейтральные (холодный серый «Окна Rabot») */
+  --y-p-gray-0: #ffffff; --y-p-gray-25: #fafbfc; --y-p-gray-50: #f5f6f9; --y-p-gray-100: #eff1f4; --y-p-gray-200: #e3e6eb;
+  --y-p-gray-300: #cfd4dc; --y-p-gray-400: #a6adba; --y-p-gray-500: #6b7180; --y-p-gray-600: #4b5260; --y-p-gray-700: #343a46;
+  --y-p-gray-800: #232833; --y-p-gray-900: #121620;
+  /* тёмные поверхности */
+  --y-p-ink-950: #0f0f10; --y-p-ink-900: #141414; --y-p-ink-850: #1a1a1a; --y-p-ink-800: #212121; --y-p-ink-750: #262626;
+  --y-p-ink-700: #2b2b2b; --y-p-ink-600: #3a3a3a; --y-p-ink-500: #555555; --y-p-ink-400: #7a7a7a; --y-p-ink-300: #999999;
+  --y-p-ink-100: #eeece9;
+  /* цвета */
+  --y-p-blue-50: #eaf1fe; --y-p-blue-100: #d4e3fd; --y-p-blue-500: #3b82f6; --y-p-blue-600: #2563eb; --y-p-blue-700: #1d4fd8; --y-p-blue-900: #16233d;
+  --y-p-green-50: #e3f4ec; --y-p-green-500: #3fc08b; --y-p-green-600: #16895c; --y-p-green-700: #0f6e49; --y-p-green-900: #15312a;
+  --y-p-amber-50: #fbeedd; --y-p-amber-500: #e79a4c; --y-p-amber-600: #c76a12; --y-p-amber-700: #a2560c; --y-p-amber-900: #3a2816;
+  --y-p-red-50: #fbe9e7; --y-p-red-500: #ee6b60; --y-p-red-600: #c8372d; --y-p-red-700: #a32a22; --y-p-red-900: #3b1d1b;
+  --y-p-cyan-50: #e2f5fa; --y-p-cyan-500: #4cc3df; --y-p-cyan-600: #0e86a3; --y-p-cyan-900: #14303a;
+  --y-p-violet-50: #f1ebfd; --y-p-violet-500: #a78bfa; --y-p-violet-600: #7c4ddb; --y-p-violet-900: #2a2142;
+  --y-p-pink-50: #fce8f1; --y-p-pink-500: #f472b6; --y-p-pink-600: #c2337a; --y-p-pink-900: #3a1a2a;
+  --y-p-teal-50: #e0f4f1; --y-p-teal-500: #2dd4bf; --y-p-teal-600: #0f8a7c; --y-p-teal-900: #12302d;
+  /* шкалы */
+  --y-p-size-2: 2px; --y-p-size-4: 4px; --y-p-size-6: 6px; --y-p-size-8: 8px; --y-p-size-10: 10px; --y-p-size-12: 12px;
+  --y-p-size-16: 16px; --y-p-size-20: 20px; --y-p-size-24: 24px; --y-p-size-32: 32px; --y-p-size-40: 40px; --y-p-size-48: 48px;
+}
+
+/* ── 2. Смысловые — светлая тема ───────────────────────────────────────────── */
+:root {
+  color-scheme: light;
+  /* поверхности по слоям: страница → карточка → приподнятое (меню, шторка) → под оверлеем; «утопленное» — поля, подложки */
+  --y-color-bg-canvas: var(--y-p-gray-0);
+  --y-color-bg-surface: var(--y-p-gray-0);
+  --y-color-bg-raised: var(--y-p-gray-0);
+  --y-color-bg-overlay: var(--y-p-gray-0);
+  --y-color-bg-sunken: var(--y-p-gray-50);
+  --y-color-bg-side: var(--y-p-gray-50);
+  --y-color-bg-hover: var(--y-p-gray-100);
+  --y-color-bg-pressed: var(--y-p-gray-200);
+  --y-color-bg-selected: var(--y-p-blue-50);
+  /* переключатель (y-segmented) — как «Меню / Чаты» в «Плюс один» (07.12.2026): дорожка светлее страницы, включённый пункт — цвета страницы с обводкой */
+  --y-color-segment-track: var(--y-p-gray-100);
+  --y-color-segment-on: var(--y-p-gray-0);
+  --y-color-bg-disabled: var(--y-p-gray-100);
+  --y-color-bg-inverse: var(--y-p-gray-900);
+  --y-color-scrim: rgba(255, 255, 255, .6);
+  /* текст и иконки */
+  --y-color-text: var(--y-p-gray-900);
+  --y-color-text-muted: var(--y-p-gray-500);
+  --y-color-text-subtle: var(--y-p-gray-400);
+  --y-color-text-disabled: var(--y-p-gray-400);
+  --y-color-text-inverse: var(--y-p-gray-0);
+  --y-color-text-link: var(--y-p-blue-600);
+  --y-color-icon: var(--y-p-gray-500);
+  /* линии */
+  --y-color-border: var(--y-p-gray-200);
+  --y-color-border-strong: var(--y-p-gray-300);
+  --y-color-border-input: var(--y-p-gray-200);
+  --y-color-focus: var(--y-p-blue-600);
+  /* роли: основной (solid), -subtle (фон метки), -text (текст на -subtle), -hover (наведение на solid), -on (текст на solid) */
+  --y-color-accent: var(--y-p-blue-600); --y-color-accent-hover: var(--y-p-blue-700); --y-color-accent-subtle: var(--y-p-blue-50); --y-color-accent-text: var(--y-p-blue-700); --y-color-accent-on: #fff;
+  --y-color-success: var(--y-p-green-600); --y-color-success-hover: var(--y-p-green-700); --y-color-success-subtle: var(--y-p-green-50); --y-color-success-text: var(--y-p-green-700); --y-color-success-on: #fff;
+  --y-color-warning: var(--y-p-amber-600); --y-color-warning-hover: var(--y-p-amber-700); --y-color-warning-subtle: var(--y-p-amber-50); --y-color-warning-text: var(--y-p-amber-700); --y-color-warning-on: #fff;
+  --y-color-danger: var(--y-p-red-600); --y-color-danger-hover: var(--y-p-red-700); --y-color-danger-subtle: var(--y-p-red-50); --y-color-danger-text: var(--y-p-red-700); --y-color-danger-on: #fff;
+  --y-color-info: var(--y-p-cyan-600); --y-color-info-hover: var(--y-p-cyan-600); --y-color-info-subtle: var(--y-p-cyan-50); --y-color-info-text: var(--y-p-cyan-600); --y-color-info-on: #fff;
+  --y-color-discovery: var(--y-p-violet-600); --y-color-discovery-hover: var(--y-p-violet-600); --y-color-discovery-subtle: var(--y-p-violet-50); --y-color-discovery-text: var(--y-p-violet-600); --y-color-discovery-on: #fff;
+  --y-color-neutral: var(--y-p-gray-600); --y-color-neutral-hover: var(--y-p-gray-700); --y-color-neutral-subtle: var(--y-p-gray-100); --y-color-neutral-text: var(--y-p-gray-600); --y-color-neutral-on: #fff;
+  /* палитра данных и тегов: 8 различимых цветов (категориальная), порядок фиксирован */
+  --y-color-data-1: var(--y-p-blue-600); --y-color-data-2: var(--y-p-green-600); --y-color-data-3: var(--y-p-amber-600); --y-color-data-4: var(--y-p-violet-600);
+  --y-color-data-5: var(--y-p-cyan-600); --y-color-data-6: var(--y-p-pink-600); --y-color-data-7: var(--y-p-teal-600); --y-color-data-8: var(--y-p-red-600);
+  --y-color-data-grid: var(--y-p-gray-200); --y-color-data-axis: var(--y-p-gray-500);
+  /* исходящее сообщение чата (как в чатах main) */
+  --y-color-msg-out: #dbeafe; --y-color-msg-out-line: #bfdbfe;
+  /* тени */
+  --y-shadow-sm: 0 1px 2px rgba(15, 23, 42, .08);
+  --y-shadow-ring: 0 1px 2px rgba(15, 23, 42, .08), 0 0 0 1px var(--y-color-border);
+  --y-shadow-md: 0 4px 16px rgba(15, 23, 42, .10);
+  --y-shadow-lg: 0 12px 40px rgba(20, 30, 60, .16);
+  /* тень вверх — у закреплённой внизу плашки (y-actionbar) */
+  --y-shadow-up: 0 -6px 16px rgba(15, 23, 42, .06);
+}
+
+/* ── 2. Смысловые — тёмная тема ────────────────────────────────────────────── */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --y-color-bg-canvas: var(--y-p-ink-900);
+  --y-color-bg-surface: var(--y-p-ink-850);
+  --y-color-bg-raised: var(--y-p-ink-800);
+  --y-color-bg-overlay: var(--y-p-ink-750);
+  --y-color-bg-sunken: var(--y-p-ink-950);
+  --y-color-bg-side: var(--y-p-ink-850);
+  --y-color-bg-hover: var(--y-p-ink-700);
+  --y-color-bg-pressed: var(--y-p-ink-600);
+  --y-color-bg-selected: var(--y-p-blue-900);
+  --y-color-segment-track: var(--y-p-ink-800);
+  --y-color-segment-on: var(--y-p-ink-900);
+  --y-color-bg-disabled: var(--y-p-ink-750);
+  --y-color-bg-inverse: var(--y-p-ink-100);
+  --y-color-scrim: rgba(0, 0, 0, .5);
+  --y-color-text: var(--y-p-ink-100);
+  --y-color-text-muted: var(--y-p-ink-300);
+  --y-color-text-subtle: var(--y-p-ink-400);
+  --y-color-text-disabled: var(--y-p-ink-500);
+  --y-color-text-inverse: var(--y-p-ink-900);
+  --y-color-text-link: var(--y-p-blue-500);
+  --y-color-icon: var(--y-p-ink-300);
+  --y-color-border: var(--y-p-ink-700);
+  --y-color-border-strong: var(--y-p-ink-600);
+  --y-color-border-input: var(--y-p-ink-600);
+  --y-color-focus: var(--y-p-blue-500);
+  --y-color-accent: var(--y-p-blue-500); --y-color-accent-hover: #5b95f7; --y-color-accent-subtle: var(--y-p-blue-900); --y-color-accent-text: #8db4fa;
+  --y-color-success: var(--y-p-green-500); --y-color-success-hover: #5bcd9d; --y-color-success-subtle: var(--y-p-green-900); --y-color-success-text: var(--y-p-green-500); --y-color-success-on: #0d1f18;
+  --y-color-warning: var(--y-p-amber-500); --y-color-warning-hover: #edac69; --y-color-warning-subtle: var(--y-p-amber-900); --y-color-warning-text: var(--y-p-amber-500); --y-color-warning-on: #241606;
+  --y-color-danger: var(--y-p-red-500); --y-color-danger-hover: #f2857c; --y-color-danger-subtle: var(--y-p-red-900); --y-color-danger-text: var(--y-p-red-500); --y-color-danger-on: #2a0f0d;
+  --y-color-info: var(--y-p-cyan-500); --y-color-info-hover: var(--y-p-cyan-500); --y-color-info-subtle: var(--y-p-cyan-900); --y-color-info-text: var(--y-p-cyan-500); --y-color-info-on: #082028;
+  --y-color-discovery: var(--y-p-violet-500); --y-color-discovery-hover: var(--y-p-violet-500); --y-color-discovery-subtle: var(--y-p-violet-900); --y-color-discovery-text: var(--y-p-violet-500); --y-color-discovery-on: #1a1030;
+  --y-color-neutral: var(--y-p-ink-300); --y-color-neutral-hover: var(--y-p-ink-100); --y-color-neutral-subtle: var(--y-p-ink-700); --y-color-neutral-text: var(--y-p-ink-100); --y-color-neutral-on: var(--y-p-ink-900);
+  --y-color-data-1: var(--y-p-blue-500); --y-color-data-2: var(--y-p-green-500); --y-color-data-3: var(--y-p-amber-500); --y-color-data-4: var(--y-p-violet-500);
+  --y-color-data-5: var(--y-p-cyan-500); --y-color-data-6: var(--y-p-pink-500); --y-color-data-7: var(--y-p-teal-500); --y-color-data-8: var(--y-p-red-500);
+  --y-color-data-grid: var(--y-p-ink-700); --y-color-data-axis: var(--y-p-ink-300);
+  --y-color-msg-out: rgba(59, 130, 246, .15); --y-color-msg-out-line: rgba(96, 165, 250, .22);
+  --y-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --y-shadow-ring: 0 1px 2px rgba(0, 0, 0, .4), 0 0 0 1px var(--y-color-border);
+  --y-shadow-md: 0 4px 16px rgba(0, 0, 0, .45);
+  --y-shadow-lg: 0 20px 50px rgba(0, 0, 0, .6);
+  --y-shadow-up: 0 -6px 16px rgba(0, 0, 0, .35);
+}
+
+/* ── 2. Смысловые — не зависят от темы ─────────────────────────────────────── */
+:root {
+  /* шрифт */
+  --y-font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --y-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --y-font-size-xs: 11.5px;   /* подписи групп, мелкие метки */
+  --y-font-size-sm: 12.5px;   /* подписи полей, шапки таблиц, метки */
+  --y-font-size-md: 13px;     /* вторичный текст, плотные списки */
+  --y-font-size-base: 14px;   /* основной текст, кнопки, поля */
+  --y-font-size-lg: 16px;     /* заголовок карточки, шторки, диалога */
+  --y-font-size-xl: 20px;     /* заголовок страницы */
+  --y-font-size-2xl: 24px;    /* числа в показателях */
+  --y-font-weight-regular: 400; --y-font-weight-medium: 500; --y-font-weight-semibold: 600; --y-font-weight-bold: 700;
+  --y-line-height: 1.5; --y-line-height-tight: 1.25;
+  /* отступы — шаг 4 (и 2 для мелочей) */
+  --y-space-0: 0; --y-space-050: 2px; --y-space-100: 4px; --y-space-150: 6px; --y-space-200: 8px; --y-space-300: 12px;
+  --y-space-400: 16px; --y-space-500: 20px; --y-space-600: 24px; --y-space-800: 32px; --y-space-1000: 40px;
+  /* скругления */
+  --y-radius-xs: 4px; --y-radius-sm: 6px; --y-radius-md: 8px; --y-radius-lg: 12px; --y-radius-xl: 16px;
+  --y-radius-pill: 999px; --y-radius-round: 50%;
+  /* размеры элементов (плотность «обычная») */
+  --y-size-control-sm: 28px; --y-size-control-md: 36px; --y-size-control-lg: 44px;
+  --y-size-row: 44px; --y-size-row-head: 38px;
+  --y-size-icon-sm: 14px; --y-size-icon-md: 16px; --y-size-icon-lg: 20px;
+  --y-size-avatar-sm: 24px; --y-size-avatar-md: 32px; --y-size-avatar-lg: 44px;
+  --y-border-width: 1px; --y-focus-width: 2px;
+  /* слои: что над чем */
+  --y-z-sticky: 100; --y-z-dropdown: 1000; --y-z-drawer: 1100; --y-z-dialog: 1200; --y-z-toast: 1300; --y-z-tooltip: 1400;
+  /* движение */
+  --y-motion-fast: 120ms; --y-motion-base: 180ms; --y-motion-slow: 280ms; --y-motion-ease: cubic-bezier(.2, 0, 0, 1);
+}
+/* плотность: «плотная» — для таблиц и рабочих экранов; «просторная» — для касаний */
+[data-density="compact"] { --y-size-control-md: 32px; --y-size-row: 36px; --y-size-row-head: 32px; --y-font-size-base: 13px; }
+[data-density="comfortable"] { --y-size-control-md: 44px; --y-size-row: 52px; --y-size-row-head: 44px; }
+@media (prefers-reduced-motion: reduce) { :root { --y-motion-fast: 0ms; --y-motion-base: 0ms; --y-motion-slow: 0ms; } }
+
+/* ── Совместимость с версией 1: прежние имена → смысловые ──────────────────── */
+:root, :root[data-theme="dark"] {
+  --y-bg: var(--y-color-bg-canvas); --y-surface: var(--y-color-bg-surface); --y-fg: var(--y-color-text); --y-muted: var(--y-color-text-muted);
+  --y-line: var(--y-color-border); --y-hover: var(--y-color-bg-hover);
+  --y-accent: var(--y-color-accent); --y-accent-fg: var(--y-color-accent-on); --y-accent-soft: var(--y-color-accent-subtle);
+  --y-danger: var(--y-color-danger); --y-danger-soft: var(--y-color-danger-subtle); --y-ok: var(--y-color-success); --y-ok-soft: var(--y-color-success-subtle);
+  --y-warn: var(--y-color-warning); --y-warn-soft: var(--y-color-warning-subtle); --y-focus: var(--y-color-focus); --y-scrim: var(--y-color-scrim);
+  --y-font: var(--y-font-family); --y-font-mono: var(--y-font-family-mono);
+  --y-text: var(--y-font-size-base); --y-text-sm: var(--y-font-size-sm); --y-text-lg: var(--y-font-size-lg); --y-text-xl: var(--y-font-size-xl);
+  --y-weight: var(--y-font-weight-regular); --y-weight-bold: var(--y-font-weight-semibold); --y-leading: var(--y-line-height);
+  --y-radius: var(--y-radius-md); --y-gap: var(--y-space-200); --y-pad: var(--y-space-400); --y-control-h: var(--y-size-control-md); --y-border: var(--y-border-width);
+  --y-shadow: var(--y-shadow-sm);
+}

@@ -1,10 +1,10 @@
 /* Стиль «Окна Rabot» (макет владельца 20.11.2026, crm_core; 06-ui.md, Ин-02) — как интерфейс ядра /config_core.
-   Значения — переменные кита 1 (/core/kit/1/tokens.css, Ин-71, Ин-72): шаблон рисует себя ими. Тёмная тема —
+   Значения — переменные кита шаблона (./kit/tokens.css, кит 2): шаблон рисует себя ими. Тёмная тема —
    data-theme="dark" на <html>, её ставит библиотека моста по сообщению страницы ядра (Ин-74). */
 :root {
   --bg: var(--y-bg, #ffffff); --side: var(--y-bg, #ffffff); --card: var(--y-surface, #ffffff); --fg: var(--y-fg, #121620);
   --muted: var(--y-muted, #6b7180); --line: var(--y-line, #e3e6eb); --hover: var(--y-hover, #eff1f4);
-  --hover-soft: color-mix(in srgb, var(--hover) 60%, transparent); --seg: #f3f4f6;
+  --hover-soft: color-mix(in srgb, var(--hover) 60%, transparent); --seg: var(--y-color-bg-sunken, #f3f4f6);
   --accent: var(--y-accent, #2563eb); --accent-fg: var(--y-accent-fg, #ffffff); --accent-soft: var(--y-accent-soft, #eaf1fe);
   --danger: var(--y-danger, #c8372d); --danger-soft: var(--y-danger-soft, #fbe9e7); --ok: var(--y-ok, #16895c); --ok-soft: var(--y-ok-soft, #e3f4ec);
   --warn: var(--y-warn, #c76a12); --warn-soft: var(--y-warn-soft, #fbeedd);
@@ -12,26 +12,27 @@
   --f-body: var(--y-font, "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif);
   --f-mono: var(--y-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 }
-:root[data-theme="dark"] { --seg: #1f1f1f; }
 
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+html { background: var(--bg); color: var(--fg); }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--f-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: var(--accent); }
-input, select, textarea {
+/* Голые поля шаблона — в :where(...) и без элементов кита (.y-*), чтобы не перебивать .y-switch / .y-check / .y-input / .y-select. */
+:where(input:not([class^="y-"]):not([class*=" y-"]), select:not([class^="y-"]):not([class*=" y-"]), textarea:not([class^="y-"]):not([class*=" y-"])) {
   font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; width: 100%;
 }
-select {
+:where(select:not([class^="y-"]):not([class*=" y-"])) {
   -webkit-appearance: none; appearance: none; padding-right: 34px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a8f99' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 10px center; background-size: 16px;
 }
-textarea { resize: vertical; min-height: 80px; }
-input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-input[disabled], select[disabled], textarea[disabled] { background: var(--seg); color: var(--muted); }
-input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+:where(textarea:not([class^="y-"]):not([class*=" y-"])) { resize: vertical; min-height: 80px; }
+:where(input:not([class^="y-"]):not([class*=" y-"]):focus, select:not([class^="y-"]):not([class*=" y-"]):focus, textarea:not([class^="y-"]):not([class*=" y-"]):focus, button:not([class^="y-"]):not([class*=" y-"]):focus-visible, a:not([class^="y-"]):not([class*=" y-"]):focus-visible, [tabindex]:not([class^="y-"]):not([class*=" y-"]):focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+:where(input[disabled]:not([class^="y-"]):not([class*=" y-"]), select[disabled]:not([class^="y-"]):not([class*=" y-"]), textarea[disabled]:not([class^="y-"]):not([class*=" y-"])) { background: var(--seg); color: var(--muted); }
+:where(input[type="checkbox"]:not([class^="y-"]):not([class*=" y-"])) { width: auto; accent-color: var(--accent); }
 h1 { font-size: 20px; margin: 0; font-weight: 600; }
 h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .muted { color: var(--muted); }
@@ -161,7 +162,7 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .money { display: grid; grid-template-columns: 1fr 96px; gap: 6px; }
 .addr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .switch { display: inline-flex; align-items: center; gap: 8px; color: var(--fg); }
-.switch input { width: auto; }
+:where(.switch input:not([class^="y-"]):not([class*=" y-"])) { width: auto; }
 .pick { position: relative; }
 .pick .res { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); max-height: 260px; overflow: auto; margin-top: 4px; }
 .pick .res button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 12px; font-size: 14px; }
@@ -210,11 +211,12 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .toast.bad { background: var(--danger); color: #fff; }
 .toast .tact { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
 
-/* Телефон: меню выдвижное, карточка на весь экран */
+/* Телефон: меню на весь экран (как в «Настройках» и «Чатах», по-телеграмному), карточка на весь экран */
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; }
-  .side { position: fixed; left: 0; top: 0; bottom: 0; width: min(288px, 86vw); z-index: 20; transform: translateX(-100%); transition: transform .18s; }
-  .side.open { transform: none; box-shadow: var(--shadow); }
+  .side { position: fixed; inset: 0; width: 100%; height: auto; z-index: 20; border-right: 0; transform: translateX(-100%); transition: transform .18s; }
+  .side.open { transform: none; }
+  .side.full { transition: none; }
   .btn.burger { display: inline-flex; }
   /* На телефоне — только последняя крошка: путь целиком не помещается. */
   .crumbs > :not(:last-child), .crumbs .sep { display: none; }
@@ -238,3 +240,11 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
   .tools .btn, .top .btn { padding: 0 11px; }
   .tools .search { flex-basis: 100%; order: -1; }
 }
+/* Место чатов (Пр-78): список приложения чатов — во всю высоту левого меню, без рамки; переписка — во всю область. */
+.side .screen.chside { flex: 1; min-height: 0; margin: 0 -12px -12px; }
+.side .screen.chside > iframe { height: 100% !important; border: 0 !important; border-radius: 0; background: transparent; }
+.screen.chview { height: 100vh; height: 100dvh; min-height: 0; }
+
+/* «Чаты»: шапки нет и на телефоне — назад из чата ведёт стрелка в чате; список без чата — на весь экран. */
+.top.nochrome { display: none !important; }
+@media (max-width: 760px) { .screen.chview { height: 100dvh; } }

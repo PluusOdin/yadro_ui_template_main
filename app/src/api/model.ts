@@ -28,24 +28,6 @@ export const liveFields = (o: ObjectM): FieldM[] => o.fields.filter((f) => !f.de
 /** Типы, по которым сортирует список ядра (Д-57, SORT_TYPES в records/read.ts): «Список» и «Статус» — нет. */
 export const SORTABLE = new Set(['string', 'text', 'number', 'money', 'date', 'datetime', 'bool', 'autonumber', 'email', 'phone', 'url', 'extkey']);
 
-/** Группа меню (Ин-03): ядро, приложение по коду, свои. */
-export function groupOf(o: ObjectM): string {
-  if (o.owner === 'core') return 'Ядро';
-  if (o.owner === 'own') return 'Свои';
-  return o.owner;
-}
-
-/**
- * Объекты группами (Ин-03, Ин-86; 06-ui-config.md, Ин-89): «Ядро», приложения по названию, «Свои»; внутри — порядок
- * модели. Удалённые — не показываются.
- */
-export function objectGroups(objects: ObjectM[], appTitle: (code: string) => string): { key: string; title: string; list: ObjectM[] }[] {
-  const rank = (g: string) => (g === 'Ядро' ? '0' : g === 'Свои' ? '2' : `1${appTitle(g)}`);
-  const groups = new Map<string, ObjectM[]>();
-  for (const o of objects.filter((x) => !x.deleted).sort((x, y) => rank(groupOf(x)).localeCompare(rank(groupOf(y)), 'ru'))) groups.set(groupOf(o), [...(groups.get(groupOf(o)) ?? []), o]);
-  return [...groups].map(([key, list]) => ({ key, title: key === 'Ядро' || key === 'Свои' ? key : appTitle(key), list }));
-}
-
 /**
  * Цели ссылки: «ссылка на любой объект» — targets; ссылка с типом (linkType, например позиции → сделка) —
  * объекты этого типа ядра; иначе — target (Д-11).

@@ -1,38 +1,67 @@
-// Состав меню (решение 3А, 02.12): объекты группами «Ядро», приложения, «Свои»; справочники — своей свёрнутой
-// группой; экраны приложений — разделами по приложению. Скрытые сотрудником объекты в меню не попадают, но остаются
-// на главной. «Уведомления» — колокольчик в шапке, а не объект в меню.
-import { BookOpen, Box, Building2, Coins, FileText, Handshake, List, Network, Package, Percent, Ruler, UserRound, Users, type LucideIcon } from 'lucide-react';
-import { objectGroups, type ObjectM } from '../api/model.ts';
+// Экраны приложений в левом меню (Пр-61, Ин-63): порядок, адреса, нормализация и точное определение активного пункта.
+// Справочники и объекты в левое меню НЕ выносятся (решение 22.11): в меню только «Оргструктура» и активные приложения.
 import type { AppMenu, MenuItem } from '../state.tsx';
-
-/** Объекты, которых нет в меню: их показывает шаблон по-своему. */
-const NOT_IN_MENU = new Set(['notification']);
-
-export const inMenu = (o: ObjectM): boolean => !o.deleted && !NOT_IN_MENU.has(o.key);
-
-export interface Groups { groups: { key: string; title: string; list: ObjectM[] }[]; directories: ObjectM[] }
-
-export function menuGroups(objects: ObjectM[], apps: AppMenu[], hidden: string[] = []): Groups {
-  const appTitle = (code: string) => apps.find((a) => a.code === code)?.title ?? code;
-  const shown = objects.filter((o) => inMenu(o) && !hidden.includes(o.key));
-  return {
-    groups: objectGroups(shown.filter((o) => !o.directory), appTitle),
-    directories: shown.filter((o) => o.directory),
-  };
-}
-
-/** Экраны приложения по порядку из манифеста, затем по названию (Пр-61). */
-export const screensOf = (a: AppMenu): MenuItem[] =>
-  [...a.menu].sort((x, y) => (x.order ?? 0) - (y.order ?? 0) || x.title.localeCompare(y.title, 'ru'));
 
 /** Адрес экрана приложения (Ин-63): /a/<код>/<файл>. */
 export const screenPath = (code: string, m: { path: string }): string => `/a/${code}/${m.path.replace(/^\//, '')}`;
 
-/** Иконки объектов ядра по типу (coreType) или ключу; прочие — документ, справочники — книга. */
-const OBJECT_ICONS: Record<string, LucideIcon> = {
-  employee: Users, company: Building2, contact: UserRound, deal: Handshake, product: Package, position: List,
-  currency: Coins, department: Network, unit: Ruler, tax: Percent,
-};
-export function objectIcon(o: ObjectM): LucideIcon {
-  return OBJECT_ICONS[o.coreType ?? ''] ?? OBJECT_ICONS[o.key] ?? (o.directory ? BookOpen : o.owner === 'core' ? Box : FileText);
+/**
+ * Нормализованный адрес экрана: убирает файл входа (index.html ≡ /a/<код>/) и лишний хвостовой «/» во внутреннем пути
+ * («/a/crm/index.html#/deals/» → «/a/crm/#/deals», «/a/crm/#/» → «/a/crm/»).
+ */
+export function normScreen(p: string, apps: readonly AppMenu[]): string {
+  const m = /^\/a\/([a-z][a-z0-9]{1,15})(?:\/([^#]*))?(#.*)?$/.exec(p);
+  if (!m) return p;
+  const code = m[1] as string;
+  const file = m[2] ?? '';
+  const ui = apps.find((x) => x.code === code)?.ui;
+  const entry = typeof ui?.entry === 'string' ? ui.entry.replace(/^\//, '') : 'index.html';
+  const normFile = file === entry ? '' : file;
+  let hash = m[3] ?? '';
+  if (hash === '#' || hash === '#/') hash = '';
+  else if (hash.length > 2) hash = hash.replace(/\/+$/, '');
+  return `/a/${code}/${normFile}${hash}`;
+}
+
+/** Экраны приложения по порядку из манифеста, затем по названию (Пр-61); без дублей по нормализованному адресу. */
+export function screensOf(a: AppMenu, apps: readonly AppMenu[] = [a]): MenuItem[] {
+  const sorted = [...a.menu].sort((x, y) => (x.order ?? 0) - (y.order ?? 0) || x.title.localeCompare(y.title, 'ru'));
+  const seen = new Set<string>();
+  return sorted.filter((m) => {
+    const key = normScreen(screenPath(a.code, m), apps);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Индекс единственного активного пункта в списке экранов приложения (или -1):
+ * учитывает границу сегмента («/deals» не подсветит «/deal») и выбирает наиболее точное (самое длинное) совпадение;
+ * пункт файла без пути — запасной для любого пути этого файла (как заголовок экрана, screenItem в AppScreen).
+ */
+export function activeScreenIndex(code: string, items: readonly MenuItem[], routePath: string, routeHash: string, apps: readonly AppMenu[]): number {
+  const herePath = normScreen(routePath, apps);
+  const rawHash = routeHash && routeHash !== '/' ? `#${routeHash.replace(/\/+$/, '')}` : '';
+  const here = normScreen(`${herePath}${rawHash}`, apps);
+  let bestIdx = -1;
+  let bestScore = -1;
+  for (let i = 0; i < items.length; i++) {
+    const to = normScreen(screenPath(code, items[i] as MenuItem), apps);
+    let score = -1;
+    if (here === to) {
+      score = to.length + 1000;
+    } else if (to.includes('#')) {
+      if (here.startsWith(`${to}/`) || here.startsWith(`${to}?`)) score = to.length;
+    } else if (herePath === to) {
+      // Пункт файла без внутреннего пути — и при любом внутреннем пути экрана («Касса» после y.path('/step/2')), если
+      // пункта точнее нет: у пунктов с совпавшим путём счёт выше.
+      score = to.length;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
 }
