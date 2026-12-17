@@ -21,7 +21,6 @@ export interface View {
 
 const ID_COL = '$id';
 const PAGE_SIZE = 100;
-const SHARED_COLS = 'Колонки по умолчанию';
 interface ManualRobot { id: string; title: string; paused?: boolean }
 const TYPE_RU: Record<string, string> = {
   string: 'Строка', text: 'Текст', richtext: 'Текст', extkey: 'Внешний ключ', number: 'Число', money: 'Деньги',
@@ -95,17 +94,17 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     return [...new Set([...view.columns, ...(o.captionField ? [o.captionField] : []), ...(view.groupBy ? [view.groupBy] : [])])].filter((k) => fieldOf(k));
   }, [o, view, fieldOf]);
 
-  const load = useCallback(async (pageIdx: number, cursor: string | null, append = false) => {
+  const load = useCallback(async (pageIdx: number, cursor: string | null, append = false, limit?: number) => {
     if (!o || !view) return;
     const seq = ++reqSeq.current;
     setLoading(true);
     try {
       const body = {
         where: [...view.where, ...temp], sort: view.sort.filter((s) => s.field.startsWith('$') || fieldOf(s.field)),
-        limit: view.kind === 'kanban' ? 200 : PAGE_SIZE, ...(cursor ? { after: cursor } : {}), ...(trash ? { trash: true } : {}),
-        ...(q.trim() ? { q: q.trim() } : {}), fields: fieldsWanted, ...(pageIdx === 0 && !append ? { count: true } : {}),
+        limit: limit ?? (view.kind === 'kanban' ? 200 : PAGE_SIZE), ...(cursor ? { after: cursor } : {}), ...(trash ? { trash: true } : {}),
+        ...(q.trim() ? { q: q.trim() } : {}), fields: fieldsWanted,
       };
-      const r = await call<ListOut & { count?: number }>('POST', `/objects/${encodeURIComponent(o.key)}/records/query`, { body });
+      const r = await call<ListOut>('POST', `/objects/${encodeURIComponent(o.key)}/records/query`, { body });
       if (seq !== reqSeq.current) return;
       if (append) {
         setItems((prev) => [...prev, ...r.items]);
@@ -119,10 +118,11 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
       setPage(pageIdx);
       if (pageIdx === 0 && !append) {
         setCursors(r.next ? [null, r.next] : [null]);
-        setCount(typeof r.count === 'number' ? r.count : null);
+        // Число записей — по запросу (Д-57, как в ядре): полный подсчёт на каждый ввод в поиске нагружал бы базу.
+        setCount(r.next ? null : r.items.length);
       } else if (!append && r.next) {
         setCursors((cur) => { const n = cur.slice(0, pageIdx + 1); n[pageIdx + 1] = r.next; return n; });
-      }
+      } else if (!append) setCount(pageIdx * PAGE_SIZE + r.items.length);
     } catch (e) {
       if (seq === reqSeq.current) fail(e);
     } finally {
@@ -153,14 +153,16 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     }
   };
   const patchView = (p: Partial<View>) => setView({ ...view, ...p });
-  const saveView = async (shared: boolean) => {
-    const title = await app.prompt({ title: 'Сохранить вид', text: shared ? 'Вид увидят все, кому виден объект.' : 'Вид увидите только вы.', ok: 'Сохранить', input: { label: 'Название вида', value: view.id && view.shared === shared ? view.title : `${view.title} (мой)` } });
+  // Только свой вид: общие виды сессией интерфейса не сохраняются (А-33, Ин-06) — их настраивают в /config_core.
+  const saveView = async () => {
+    const own = !!view.id && !view.shared;
+    const title = await app.prompt({ title: 'Сохранить вид', text: 'Вид увидите только вы.', ok: 'Сохранить', input: { label: 'Название вида', value: own ? view.title : `${view.title} (мой)` } });
     if (!title) return;
     const body = { title, kind: view.kind, columns: view.columns, sort: view.sort.filter((s) => !s.field.startsWith('$')), where: [...view.where, ...temp], groupBy: view.groupBy, widths: view.widths };
     try {
-      const saved = view.id && view.shared === shared && (!shared || app.me.flags.structure || app.me.flags.admin)
-        ? await call<View>('PATCH', `/views/${view.id}`, { body: { ...body } })
-        : await call<View>('POST', `/objects/${o.key}/views`, { body: { ...body, shared } });
+      const saved = own
+        ? await call<View>('PATCH', `/views/${view.id}`, { body })
+        : await call<View>('POST', `/objects/${encodeURIComponent(o.key)}/views`, { body: { ...body, shared: false } });
       setViews((l) => [...l.filter((x) => x.id !== saved.id), saved]);
       setTemp([]);
       pickView(saved);
@@ -181,6 +183,12 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     if (view.id && !view.shared) call('PATCH', `/views/${view.id}`, { body: { widths } }).catch(() => undefined);
   };
   const enumFields = liveFields(o).filter((f) => (f.type === 'enum' || f.type === 'status') && !f.multiple);
+  // Перечитать то, что на экране: таблицу — текущую страницу; доску — с начала и столько же карточек, сколько было
+  // (после «Показать ещё» на ней несколько порций: перечитать одну по курсору — потерять первые, 200 — дозагруженные).
+  // Предел запроса ядра — 500; больше — снова «Показать ещё».
+  const reload = () => void (view.kind === 'kanban'
+    ? load(0, null, false, Math.min(500, Math.max(200, items.length)))
+    : load(page, cursors[page] ?? null));
   const toKanban = () => patchView({ kind: 'kanban', groupBy: view.groupBy ?? enumFields[0]?.id ?? null });
   const open = (id: string) => setQuery({ rec: id, tab: null });
   const toTrash = async () => {
@@ -193,47 +201,23 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   const runRobotBulk = async (rb: ManualRobot) => {
     if (robotBusy || !selected.size) return;
     if (selected.size > 1) {
-      const okConfirm = await app.confirm({ title: rb.title, text: `Запустить для ${selected.size} выбранных записей?`, ok: 'Запустить' });
+      const okConfirm = await app.confirm({ title: rb.title, text: `Запустить для ${selected.size} выбранных записей? Записи обрабатываются по одной.`, ok: 'Запустить' });
       if (!okConfirm) return;
     }
     setRobotBusy(true);
-    let ok = 0; let err = 0; let firstErr = '';
+    let ok = 0; let skipped = 0; let err = 0; let firstErr = '';
     try {
+      // Ответ кнопки (Ро-43): done — выполнено; skipped — условие робота не выполнено (это не «выполнено»).
       for (const id of selected) {
-        try { await call('POST', `/robots/${encodeURIComponent(rb.id)}/run`, { body: { record: id } }); ok++; }
-        catch (e) { err++; if (!firstErr) firstErr = errorText(e); }
+        try {
+          const res = await call<{ state?: 'done' | 'skipped' }>('POST', `/robots/${encodeURIComponent(rb.id)}/run`, { body: { record: id } });
+          if (res.state === 'skipped') skipped++; else ok++;
+        } catch (e) { err++; if (!firstErr) firstErr = errorText(e); }
       }
-      const msg = err ? `«${rb.title}»: выполнено ${ok}, ошибок ${err}${firstErr ? ` (${firstErr})` : ''}` : `«${rb.title}»: выполнено (${ok})`;
-      app.toast(msg, err > 0 && ok === 0);
-      void load(page, cursors[page] ?? null);
+      const parts = [`выполнено ${ok}`, ...(skipped ? [`условие не выполнено ${skipped}`] : []), ...(err ? [`ошибок ${err}${firstErr ? ` (${firstErr})` : ''}`] : [])];
+      app.toast(`«${rb.title}»: ${parts.join(', ')}`, ok === 0);
+      reload();
     } finally { setRobotBusy(false); }
-  };
-  const saveColsAll = async (ids: string[]) => {
-    const hasId = ids.includes(ID_COL);
-    const cols = ids.filter((x) => x !== ID_COL);
-    if (!cols.length) return;
-    try {
-      const ex = views.find((v) => v.shared && v.title === SHARED_COLS);
-      const body = {
-        title: SHARED_COLS,
-        kind: ex?.kind ?? 'table',
-        columns: cols,
-        sort: ex?.sort ?? [],
-        where: ex?.where ?? [],
-        groupBy: ex?.groupBy ?? null,
-        widths: view.widths,
-      };
-      const saved = ex?.id
-        ? await call<View>('PATCH', `/views/${ex.id}`, { body })
-        : await call<View>('POST', `/objects/${encodeURIComponent(o.key)}/views`, { body: { ...body, shared: true } });
-      if (hasId !== showId) setShowId(hasId);
-      patchView({ columns: cols });
-      setViews((l) => [...l.filter((x) => x.id !== saved.id), saved]);
-      app.toast('Колонки сохранены для всех');
-    } catch (e) {
-      app.fail(e);
-      throw e;
-    }
   };
   const canDeleteAll = selected.size > 0 && items.filter((x) => selected.has(x.id)).every((x) => x.access.delete);
   const activeConds = [...view.where, ...temp];
@@ -278,7 +262,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
           <Filter />
         </button>
         <span className="y-spacer" />
-        <button type="button" title="Сохранить вид" className="y-btn y-btn--ghost y-btn--sm" onClick={() => void saveView(false)}><Save size={15} />Сохранить вид</button>
+        <button type="button" title="Сохранить вид" className="y-btn y-btn--ghost y-btn--sm" onClick={() => void saveView()}><Save size={15} />Сохранить вид</button>
         {enumFields.length > 0 && (
           <div className="y-segmented" role="tablist" aria-label="Представление" data-y-manual="">
             <button type="button" className="y-segmented__item" aria-selected={view.kind === 'table'} onClick={() => patchView({ kind: 'table' })}><Table2 size={15} />Таблица</button>
@@ -300,8 +284,11 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
         <FilterPopover
           anchor={filterBtn}
           o={o}
-          initialConds={temp}
+          initialConds={activeConds}
           onApply={(nextConds) => {
+            // Условия вида — в окне тоже, их можно изменить и снять; дальше все условия временные, как в ядре.
+            // Свой вид с новыми условиями — «Сохранить вид».
+            if (view.where.length) patchView({ where: [] });
             setTemp(nextConds);
             setPanel(null);
           }}
@@ -318,7 +305,6 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
             if (hasId !== showId) setShowId(hasId);
             patchView({ columns: ids.filter((x) => x !== ID_COL) });
           }}
-          onSaveAll={app.me.flags.admin || app.me.flags.structure ? saveColsAll : undefined}
           onReset={() => {
             if (showId) setShowId(false);
             patchView({ columns: defaultView(o).columns });
@@ -339,11 +325,11 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
         </div>
       )}
       {view.kind === 'kanban' && view.groupBy && fieldOf(view.groupBy) ? (
-        <KanbanBoard o={o} field={fieldOf(view.groupBy) as FieldM} view={view} items={items} refs={refs} onOpen={open} onMoved={() => void load(0, null)}
+        <KanbanBoard o={o} field={fieldOf(view.groupBy) as FieldM} view={view} items={items} refs={refs} onOpen={open} onMoved={reload}
           setGroupBy={(g) => patchView({ groupBy: g })} groupFields={enumFields} />
       ) : (
         <Table view={view} items={items} refs={refs} fieldOf={fieldOf} onSort={sortBy} onOpen={open} selected={selected} setSelected={setSelected}
-          showId={showId} trash={trash} onWidth={setWidth} reload={() => void load(page, cursors[page] ?? null)} onOpenCols={() => setPanel('columns')} />
+          showId={showId} trash={trash} onWidth={setWidth} reload={reload} onOpenCols={() => setPanel('columns')} />
       )}
       {view.kind !== 'kanban' && (
         <div className="y-row">
@@ -352,6 +338,15 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
               ? `Показано ${page * PAGE_SIZE + 1}–${page * PAGE_SIZE + items.length}${count !== null ? ` из ${count.toLocaleString('ru-RU')}` : ''}`
               : count !== null ? `Всего: ${count.toLocaleString('ru-RU')}` : ''}
           </span>
+          {!loading && count === null && items.length > 0 && (
+            <button type="button" className="y-btn y-btn--ghost y-btn--sm" onClick={() => {
+              // Ответ — только для списка, который ещё на экране: сменили фильтр — число старого не показываем.
+              const seq = reqSeq.current;
+              call<ListOut & { count?: number }>('POST', `/objects/${encodeURIComponent(o.key)}/records/query`, {
+                body: { where: activeConds, ...(trash ? { trash: true } : {}), ...(q.trim() ? { q: q.trim() } : {}), count: true, limit: 1, fields: [] },
+              }).then((r) => { if (seq === reqSeq.current) setCount(r.count ?? 0); }, fail);
+            }}>Сколько записей?</button>
+          )}
           <span className="y-spacer" />
           {(page > 0 || next) && (
             <div className="y-row" style={{ gap: 6 }}>
@@ -368,7 +363,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
           )}
         </div>
       )}
-      {rec && <RecordDrawer objectKey={o.key} id={rec === 'new' ? null : rec} query={route.query} onClose={() => setQuery({ rec: null, tab: null })} onChanged={() => void load(page, cursors[page] ?? null)} />}
+      {rec && <RecordDrawer objectKey={o.key} id={rec === 'new' ? null : rec} query={route.query} onClose={() => setQuery({ rec: null, tab: null })} onChanged={reload} />}
     </Layout>
   );
 }
@@ -466,12 +461,24 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
     const f = fields[0];
     return { key: seq.current++, field: f?.id ?? '', op: f ? (opsFor(f)[0] as string) : 'eq', value: blankVal(f) };
   };
-  const preservedConds = useMemo(
-    () => initialConds.filter((c) => !fields.some((x) => x.id === c.field) || (c.op === 'in' && Array.isArray(c.value) && c.value.length > 1)),
-    [initialConds, fields],
-  );
+  // Условия, которые строкой окна не изменить (поле без строки фильтра, оператор, которого у строки нет, например result
+  // или «любое из» у числа; «любое из» нескольких значений), — плашками:
+  // их видно и можно снять, иначе они действовали бы незаметно.
+  const isKept = (c: Cond) => {
+    const f = fields.find((x) => x.id === c.field);
+    return !f || !opsFor(f).includes(c.op) || (c.op === 'in' && Array.isArray(c.value) && c.value.length > 1);
+  };
+  const [kept, setKept] = useState<Cond[]>(() => initialConds.filter(isKept));
+  const keptTitle = (c: Cond) => {
+    const f = o.fields.find((x) => x.id === c.field);
+    const v = c.value;
+    const shown = v === undefined || v === null ? '' : Array.isArray(v)
+      ? `: ${v.length} знач.`
+      : `: ${f && (f.type === 'enum' || f.type === 'status') ? (f.values?.find((x) => x.id === v)?.title ?? String(v)) : typeof v === 'object' ? '…' : String(v)}`;
+    return `${f?.title ?? c.field} ${OP_TITLE[c.op] ?? c.op}${shown}`;
+  };
   const [rows, setRows] = useState<DraftRow[]>(() => {
-    const editable = initialConds.filter((c) => fields.some((x) => x.id === c.field) && !(c.op === 'in' && Array.isArray(c.value) && c.value.length > 1));
+    const editable = initialConds.filter((c) => !isKept(c));
     if (!editable.length) return [makeBlank()];
     return editable.map((c) => {
       const f = fields.find((x) => x.id === c.field);
@@ -517,7 +524,7 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
 
   const apply = (e?: { preventDefault(): void }) => {
     e?.preventDefault();
-    const out: Cond[] = [...preservedConds];
+    const out: Cond[] = [...kept];
     for (const r of rows) {
       const f = fields.find((x) => x.id === r.field);
       if (!f) continue;
@@ -575,6 +582,16 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
   return (
     <form ref={pop} onSubmit={apply} className="y-popover y-stack y-flt" role="dialog" aria-label="Фильтр" style={{ top: at?.top ?? -9999, left: at?.left ?? -9999 }}>
       <div className="y-row"><span className="y-h3">Фильтр</span></div>
+      {kept.length > 0 && (
+        <div className="y-row" aria-label="Другие условия">
+          {kept.map((c, i) => (
+            <span key={`${c.field}:${i}`} className="y-tag">
+              <span className="y-tag__label">{keptTitle(c)}</span>
+              <button type="button" className="y-tag__x" aria-label={`Снять условие: ${keptTitle(c)}`} onClick={() => setKept((l) => l.filter((_, j) => j !== i))}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
       <div className="y-stack">
         {rows.map((r, i) => {
           const f = fields.find((x) => x.id === r.field);

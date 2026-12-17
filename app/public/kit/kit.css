@@ -713,7 +713,7 @@ input.y-range:focus-visible { outline: var(--y-focus-width) solid var(--y-color-
 }
 
 /* всплывающее окно у элемента и подсказка */
-/* всплывающее окно с полями — фон окна кита (bg-canvas, как у y-dialog и полей ввода), а не bg-overlay списков: в тёмной теме поля были «дырами» в сером (09.12.2026) */
+/* всплывающее окно с полями — фон окна кита (bg-dialog, как у y-dialog; bg-canvas — фон страницы), а не bg-overlay списков: в тёмной теме поля были «дырами» в сером (09.12.2026) */
 .y-popover { position: fixed; z-index: var(--y-z-dropdown); background: var(--y-color-bg-dialog, var(--y-color-bg-canvas)); border: 1px solid var(--y-color-border); border-radius: var(--y-radius-lg);
   box-shadow: var(--y-shadow-lg); padding: var(--y-space-300); min-width: 200px; max-width: min(var(--y-popover-max, 360px), calc(100vw - 16px)); animation: y-pop var(--y-motion-fast) var(--y-motion-ease); }
 .y-popover[data-wide], .y-popover--wide { --y-popover-max: 640px; }

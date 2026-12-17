@@ -19,16 +19,11 @@ let stand: Awaited<ReturnType<typeof startTemplateStand>>;
 let browser: Browser;
 const errors: string[] = [];
 
-const JOB = 'Менеджер по продажам';
 
 before(async () => {
   stand = await startTemplateStand();
   browser = await chromium.launch();
   mkdirSync(SHOTS, { recursive: true });
-  // Должность Иванова: с каталога 3 (ядро 0.21.0) — ссылка на «Должности»; в «Сотрудниках» видна подпись, а не ID.
-  const job = await stand.db.create('job_title', { title: JOB });
-  const r = await stand.db.call('PATCH', `/records/${stand.db.e.ivanov}`, { cookie: stand.admin, body: { values: { position: job } } });
-  assert.equal(r.status, 200, r.text);
 });
 after(async () => {
   await browser?.close();
@@ -72,7 +67,7 @@ async function menu(shell: FrameLocator, phone: boolean, name: string | RegExp):
   await shell.locator('aside.side').getByRole('link', { name, exact: typeof name === 'string' }).click();
 }
 
-/** Раздел меню (Оргструктура, приложение): раскрыть или свернуть до нужного положения. */
+/** Раздел меню (приложение): раскрыть или свернуть до нужного положения. */
 async function section(shell: FrameLocator, phone: boolean, title: string, open: boolean): Promise<void> {
   await openMenu(shell, phone);
   const b = shell.locator('aside.side').getByRole('button', { name: title, exact: true });
@@ -113,7 +108,11 @@ async function reminders(): Promise<number> {
  * кита 2 (kit.js заменяет select.y-select): открыть и выбрать строку.
  */
 async function allRecords(shell: FrameLocator): Promise<void> {
-  await shell.getByRole('combobox', { name: 'Вид' }).click();
+  // Без сохранённых видов списка «Вид» нет (2.3): тогда и так «Все записи». Таблица или доска появляются после видов.
+  await shell.locator('table.y-table, .kanban').first().waitFor();
+  const pick = shell.getByRole('combobox', { name: 'Вид' });
+  if (!(await pick.count())) return;
+  await pick.click();
   await shell.getByRole('option', { name: 'Все записи', exact: true }).click();
 }
 
@@ -122,36 +121,36 @@ const path = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).
 
 for (const w of WIDTHS) {
   describe(`шаблон «Плюс один»: ${w.name} ${w.width}px`, () => {
-    test('сотрудник без флажков: «Сотрудники» на «/», в меню «Оргструктура» и приложения, объектов нет; тёмная тема', async () => {
+    test('сотрудник без флажков: «/» — первый экран приложения (на телефоне — меню), в меню только приложения; тёмная тема', async () => {
+      // Название системы — из «Основных» ядра (GET /system); заголовок вкладки — «<страница> — <название>».
+      const sys = await stand.db.call('GET', '/system', { cookie: stand.admin });
+      assert.equal(sys.status, 200, sys.text);
+      const name = String(sys.json.name ?? '').trim() || 'Ядро';
       for (const theme of ['light', 'dark'] as const) {
         const { ctx, page } = await context(w.width, w.height, theme);
         const shell = await enter(page, 'kuznetsov');
         const side = shell.locator('aside.side');
-        // На телефоне «/» начинается с меню на весь экран; «Сотрудники» — пунктом меню.
         if (w.phone) {
+          // На телефоне «/» — меню на весь экран: раздел выбирает сам сотрудник.
           await shell.locator('aside.side.full').waitFor();
+          assert.equal(new URL(page.url()).pathname, '/');
           await shot(page, `menu-${theme}-${w.width}`);
-          await menu(shell, true, 'Сотрудники');
-          await page.waitForURL((u) => u.pathname === '/org/employees');
+        } else {
+          // На ПК «/» сразу открывает первый экран первого приложения (без «Главной»-заглушки).
+          await page.waitForURL((u) => u.pathname.startsWith('/a/'));
+          await shell.locator('aside.side [aria-current="page"]').waitFor();
+          await page.waitForFunction((n) => document.title.endsWith(` — ${n}`), name);
+          await shot(page, `home-${theme}-${w.width}`);
         }
-        const row = shell.getByRole('row', { name: /Иванов И/ });
-        await row.waitFor();
-        // Должность — подпись записи «Должности», а не её ID; подразделение — названием.
-        await row.getByRole('cell', { name: JOB, exact: true }).waitFor();
-        await row.getByText('Отдел продаж', { exact: true }).waitFor();
-        assert.equal(await row.getByText(/[0-9a-f]{8}-[0-9a-f]{4}-/).count(), 0, 'без ID записей в строке');
-        // E-mail и телефон сотрудника — в «Каналах связи»: колонки «Контакты» нет.
-        assert.equal(await shell.getByRole('columnheader', { name: 'Контакты' }).count(), 0);
-        assert.equal(await page.title(), 'Сотрудники — Плюс один');
-        await shot(page, `employees-${theme}-${w.width}`);
         await openMenu(shell, w.phone);
-        await side.getByRole('link', { name: 'Структура', exact: true }).waitFor();
         await side.getByRole('button', { name: 'Касса для сквозных тестов', exact: true }).waitFor();
         await side.getByRole('button', { name: 'Экран для сквозных тестов', exact: true }).waitFor();
+        // Зашитых разделов нет (В1А, 17.12): ни «Оргструктуры», ни «Сотрудников», «Структуры», «Ролей».
+        assert.equal(await side.getByRole('button', { name: 'Оргструктура' }).count(), 0, 'без «Оргструктуры»');
+        for (const n of ['Сотрудники', 'Структура', 'Роли']) assert.equal(await side.getByRole('link', { name: n, exact: true }).count(), 0, n);
         // Объекты и справочники в меню не выносятся (В1А, 16.12); приложение чатов — во вкладке «Чаты», не в меню.
-        for (const name of ['Сделки', 'Компании', 'Валюты', 'Уведомления']) assert.equal(await side.getByRole('link', { name, exact: true }).count(), 0, name);
+        for (const n of ['Сделки', 'Компании', 'Валюты', 'Уведомления']) assert.equal(await side.getByRole('link', { name: n, exact: true }).count(), 0, n);
         assert.equal(await side.getByRole('button', { name: 'Чаты для сквозных тестов' }).count(), 0);
-        assert.equal(await side.getByRole('link', { name: 'Роли', exact: true }).count(), 0, 'без входа в настройку — без «Ролей»');
         await side.locator('.me-row').getByText(/^Кузнецов/).waitFor();
         assert.equal(await shell.getByRole('link', { name: /^Уведомления/ }).count(), 0, 'без колокольчика');
         if (theme === 'dark') assert.equal(await shell.locator('html').getAttribute('data-theme'), 'dark');
@@ -159,28 +158,20 @@ for (const w of WIDTHS) {
       }
     });
 
-    test('«Структура»: дерево подразделений, карточка подразделения; свёрнутый раздел меню запоминается', async (t) => {
+    test('прежние адреса /org/… ведут на «/»; свёрнутый раздел приложения запоминается', async (t) => {
       const { ctx, page } = await context(w.width, w.height);
       const shell = await enter(page, 'ivanov', '/org/structure');
-      const top = shell.locator('.tree > div').filter({ has: shell.getByRole('link', { name: 'Отдел продаж', exact: true }) });
-      await top.waitFor();
-      const inner = shell.getByRole('link', { name: 'Продажи Москва', exact: true });
-      await inner.waitFor();
-      await shot(page, `structure-light-${w.width}`);
-      await top.getByRole('button', { name: 'Свернуть' }).first().click();
-      await inner.waitFor({ state: 'detached' });
-      await top.getByRole('button', { name: 'Развернуть' }).first().click();
-      await inner.click();
-      await shell.getByRole('dialog', { name: 'Продажи Москва' }).waitFor();
-      assert.match(path(page), /^\/org\/structure\?rec=[0-9a-f-]{36}$/);
-      await page.keyboard.press('Escape');
-      await shell.getByRole('dialog').waitFor({ state: 'detached' });
-      // Иванов входит в настройку — «Роли» в «Оргструктуре» есть.
-      await openMenu(shell, w.phone);
+      // На ПК — первый экран приложения; на телефоне — «/» с меню на весь экран (а не вечный индикатор загрузки).
+      if (w.phone) {
+        await page.waitForURL((u) => u.pathname === '/');
+        await shell.locator('aside.side.full').waitFor();
+      } else await page.waitForURL((u) => u.pathname.startsWith('/a/'));
+      assert.equal(await shell.locator('.tree').count(), 0, 'без «Структуры»');
       const side = shell.locator('aside.side');
-      await side.getByRole('link', { name: 'Роли', exact: true }).waitFor();
-      await section(shell, w.phone, 'Оргструктура', false);
-      await side.getByRole('link', { name: 'Структура', exact: true }).waitFor({ state: 'detached' });
+      await section(shell, w.phone, 'Касса для сквозных тестов', true);
+      await side.getByRole('link', { name: 'Касса', exact: true }).waitFor();
+      await section(shell, w.phone, 'Касса для сквозных тестов', false);
+      await side.getByRole('link', { name: 'Касса', exact: true }).waitFor({ state: 'detached' });
       // После перезагрузки — только если ядро пускает PUT из рамки (см. putFromFrame).
       if (await putFromFrame()) {
         await page.waitForTimeout(300);
@@ -188,12 +179,11 @@ for (const w of WIDTHS) {
         const again = page.frameLocator('iframe.shell-frame');
         await again.locator('.app').waitFor();
         await openMenu(again, w.phone);
-        await again.locator('aside.side').getByRole('button', { name: 'Оргструктура', exact: true, expanded: false }).waitFor();
+        // На ПК «/» открыл экран «Кассы» — раздел с активным пунктом раскрыт; свёрнутость проверяем, если активен другой.
+        const b = again.locator('aside.side').getByRole('button', { name: 'Касса для сквозных тестов', exact: true });
+        await b.waitFor();
+        if (!(await again.locator('aside.side [aria-current="page"]').count())) assert.equal(await b.getAttribute('aria-expanded'), 'false');
       } else t.diagnostic('ядро не пускает PUT из рамки: настройки шаблона живут до перезагрузки');
-      const again = page.frameLocator('iframe.shell-frame');
-      await section(again, w.phone, 'Оргструктура', true);
-      await again.locator('aside.side').getByRole('link', { name: 'Структура', exact: true }).waitFor();
-      await page.waitForTimeout(300);
       await ctx.close();
     });
 
@@ -274,6 +264,88 @@ for (const w of WIDTHS) {
       await allRecords(shell);
       await shell.getByRole('cell', { name: /Внедрение CRM/ }).waitFor();
       await ctx.close();
+    });
+
+    test('фильтр: условия своего вида видны и снимаются; в окне колонок нет «Сохранить для всех»', async () => {
+      const { ctx, page } = await context(w.width, w.height);
+      let shell = await enter(page, 'ivanov', '/o/deal');
+      await allRecords(shell);
+      await shell.getByRole('cell', { name: /Поставка станков/ }).waitFor();
+      await shell.getByRole('button', { name: 'Фильтр', exact: true }).click();
+      let pop = shell.getByRole('dialog', { name: 'Фильтр' });
+      await pop.getByRole('combobox', { name: 'Поле' }).click();
+      await shell.getByRole('option', { name: 'Название', exact: true }).click();
+      await pop.getByRole('textbox', { name: 'Значение' }).fill('Внедрение');
+      await pop.getByRole('button', { name: 'Найти' }).click();
+      await shell.getByRole('cell', { name: /Поставка станков/ }).waitFor({ state: 'detached' });
+      await shell.getByRole('cell', { name: /Внедрение CRM/ }).waitFor();
+      await shell.getByTitle('Сохранить вид').click();
+      const dlg = shell.getByRole('alertdialog', { name: 'Сохранить вид' });
+      await dlg.getByLabel('Название вида').fill(`Фильтр ${w.width}`);
+      await dlg.getByRole('button', { name: 'Сохранить' }).click();
+      await shell.getByText('Вид сохранён').waitFor();
+      // Свой вид с условием заново: условие вида — в окне фильтра, его видно и можно снять (в 2.3.7 оно было невидимым).
+      await page.reload();
+      shell = page.frameLocator('iframe.shell-frame');
+      await shell.getByRole('cell', { name: /Внедрение CRM/ }).waitFor();
+      assert.equal(await shell.getByRole('cell', { name: /Поставка станков/ }).count(), 0, 'условие вида действует');
+      const btn = shell.getByRole('button', { name: 'Фильтр', exact: true });
+      await btn.click();
+      pop = shell.getByRole('dialog', { name: 'Фильтр' });
+      assert.equal(await pop.getByRole('textbox', { name: 'Значение' }).inputValue(), 'Внедрение');
+      await pop.getByRole('button', { name: 'Сбросить' }).click();
+      await shell.getByRole('cell', { name: /Поставка станков/ }).waitFor();
+      assert.doesNotMatch((await btn.getAttribute('class')) ?? '', /y-btn--primary/, 'условий не осталось');
+      // Колонки: «Сохранить» есть, «Сохранить для всех» нет — общие колонки сессией шаблона не сохраняются (А-33).
+      await shell.getByRole('button', { name: 'Колонки', exact: true }).click();
+      const cols = shell.getByRole('dialog', { name: /^Колонки: / });
+      await cols.getByRole('button', { name: /^Убрать: / }).first().click();
+      await cols.getByRole('button', { name: 'Сохранить', exact: true }).waitFor();
+      assert.equal(await cols.getByRole('button', { name: 'Сохранить для всех' }).count(), 0);
+      await cols.getByRole('button', { name: 'Отмена' }).click();
+      await cols.waitFor({ state: 'detached' });
+      await ctx.close();
+    });
+
+    test('канбан: после «Показать ещё» правка карточки не теряет первые карточки', async () => {
+      // 200 новых сделок Иванова — первая порция доски (200); прежние сделки уходят во вторую.
+      const ops = Array.from({ length: 200 }, (_, i) => ({ op: 'create', object: 'deal', values: { title: `Пакет ${w.width}-${i}`, stage: 'new', responsible: stand.db.e.ivanov } }));
+      const b = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops } });
+      assert.equal(b.status, 200, b.text);
+      const ids = (b.json.results as { id: string }[]).map((r) => r.id);
+      const { ctx, page } = await context(w.width, w.height);
+      try {
+        const shell = await enter(page, 'ivanov', '/o/deal');
+        await allRecords(shell);
+        await shell.getByRole('button', { name: 'Канбан' }).click();
+        const board = shell.locator('.kanban');
+        // В колонке сначала 50 карточек — «Ещё N» раскрывает её целиком (раскрытие держится и после перечитывания).
+        await board.getByRole('button', { name: /^Ещё \d+$/ }).first().click();
+        const first = board.getByText(`Пакет ${w.width}-0`, { exact: true });
+        await first.waitFor();
+        assert.equal(await board.getByText('Внедрение CRM', { exact: true }).count(), 0, 'старая сделка — во второй порции');
+        await shell.getByRole('button', { name: 'Показать ещё' }).click();
+        await board.getByText('Внедрение CRM', { exact: true }).click();
+        const card = shell.getByRole('dialog', { name: 'Внедрение CRM' });
+        await card.getByLabel('Название').fill(`Внедрение CRM ${w.width}`);
+        // Ждём перечитывания доски после сохранения: без этого проверка ниже прошла бы и на старой доске.
+        const reread = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/objects/deal/records/query'));
+        await card.getByRole('button', { name: 'Сохранить' }).click();
+        await shell.getByText('Сохранено').waitFor();
+        await reread;
+        await page.keyboard.press('Escape');
+        await shell.getByRole('dialog').waitFor({ state: 'detached' });
+        // Доска перечитана в прежнем объёме: и первая порция, и исправленная карточка из второй — на месте.
+        await first.waitFor();
+        await board.getByText(`Внедрение CRM ${w.width}`, { exact: true }).waitFor();
+      } finally {
+        await ctx.close();
+        // Прежнее название — другим тестам; новые сделки — в корзину.
+        const r = await stand.db.call('PATCH', `/records/${stand.deals.rollout}`, { cookie: stand.admin, body: { values: { title: 'Внедрение CRM' } } });
+        assert.equal(r.status, 200, r.text);
+        const d = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops: ids.map((id) => ({ op: 'delete', id })) } });
+        assert.equal(d.status, 200, d.text);
+      }
     });
 
     test('экраны приложений: fill, внутренний путь и «Назад», переход на другое приложение, открыть запись', async () => {

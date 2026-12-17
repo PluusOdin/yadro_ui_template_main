@@ -14,7 +14,6 @@ export function ColumnsDialog({
   items,
   selected,
   onSave,
-  onSaveAll,
   onReset,
   onClose,
 }: {
@@ -22,7 +21,6 @@ export function ColumnsDialog({
   items: ColItem[];
   selected: string[];
   onSave: (ids: string[]) => void | Promise<unknown>;
-  onSaveAll?: (ids: string[]) => void | Promise<unknown>;
   onReset?: () => void;
   onClose: () => void;
 }) {
@@ -36,6 +34,8 @@ export function ColumnsDialog({
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
+  // Закрывать по фону — только если и нажали на фоне: протяжка из окна (выделение в поиске) правки не теряет.
+  const downOnOverlay = useRef(false);
 
   const runSave = async (fn: (ids: string[]) => void | Promise<unknown>) => {
     if (busy || !order.length) return;
@@ -122,7 +122,11 @@ export function ColumnsDialog({
   };
 
   return (
-    <div className="m-overlay" onClick={onClose}>
+    <div
+      className="m-overlay"
+      onMouseDown={(e) => { downOnOverlay.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (downOnOverlay.current && e.target === e.currentTarget) onClose(); }}
+    >
       <div className="y-dialog m-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="y-dialog__head">
           <h2 className="y-dialog__title">{title}</h2>
@@ -225,9 +229,6 @@ export function ColumnsDialog({
         {dirty && (
           <div className="y-dialog__foot y-dialog__foot--left">
             <button type="button" className="y-btn y-btn--primary" disabled={busy || !order.length} onClick={() => void runSave(onSave)}>Сохранить</button>
-            {onSaveAll && (
-              <button type="button" className="y-btn" disabled={busy || !order.length} onClick={() => void runSave(onSaveAll)}>Сохранить для всех</button>
-            )}
             <button type="button" className="y-btn y-btn--ghost" disabled={busy} onClick={onClose}>Отмена</button>
           </div>
         )}

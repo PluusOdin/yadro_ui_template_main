@@ -41,13 +41,18 @@ function Home() {
   const withScreens = apps.filter((a) => a.status === 'active' && a.menu.length > 0 && a.code !== chats?.app.code);
   const firstEntry = withScreens.map((a) => [a, screensOf(a, apps)[0]] as const).find(([, s]) => s);
   const target = firstEntry?.[1] ? screenPath(firstEntry[0].code, firstEntry[1]) : null;
+  const { path } = useRoute();
 
   useEffect(() => {
     if (!appsLoaded || !target) return;
-    // На телефоне «/» показывает полноэкранное меню — не перекидываем, чтобы пользователь сам выбрал раздел.
-    if (window.matchMedia('(max-width: 760px)').matches) return;
+    // На телефоне «/» показывает полноэкранное меню — не перекидываем, чтобы пользователь сам выбрал раздел. Прежние
+    // адреса /org/… — на «/»: меню на весь экран открывается только там, иначе остался бы вечный индикатор загрузки.
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      if (path !== '/') void navigate('/', { replace: true });
+      return;
+    }
     void navigate(target, { replace: true });
-  }, [appsLoaded, target]);
+  }, [appsLoaded, target, path]);
 
   const openApps = (e: MouseEvent) => { e.preventDefault(); void navigate('/config_core/settings/apps'); };
 

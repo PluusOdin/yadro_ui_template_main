@@ -56,10 +56,12 @@
     btn._yTitle = btn.getAttribute('title');
     if (t.id) btn.id = `${t.id}__btn`;
     // Подпись: не привязываем label[for] напрямую к button — иначе клик по подписи открывает список/календарь
-    // (включая попытку закрыть уже открытый попап). Связь для доступности переносим в aria-labelledby.
+    // (включая попытку закрыть уже открытый попап). Связь для доступности — aria-labelledby; щелчок по подписи только
+    // ставит фокус на замену (06-ui-kit2.md), список не открывает.
     for (const l of [...(t.labels || [])]) {
       if (t.id && l.htmlFor === t.id) {
         l.removeAttribute('for');
+        l.addEventListener('click', (e) => { if (btn.contains(e.target)) return; e.preventDefault(); btn.focus(); });
         if (!btn.hasAttribute('aria-label') && !btn.hasAttribute('aria-labelledby')) {
           if (!l.id) {
             let lid = `${t.id}__lbl`;
@@ -74,7 +76,7 @@
         const text = [...l.childNodes].filter((n) => n !== t && n !== btn && !(n.contains && n.contains(t))).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
         if (text) btn.setAttribute('aria-label', text);
       }
-      l.addEventListener('click', (e) => { if (e.target === t || btn.contains(e.target)) return; e.preventDefault(); });
+      l.addEventListener('click', (e) => { if (e.target === t || btn.contains(e.target)) return; e.preventDefault(); btn.focus(); });
     }
     // aria-hidden: диктор видит только замену, иначе список и его варианты читаются дважды.
     t.dataset.yNative = ''; t.tabIndex = -1; t.setAttribute('aria-hidden', 'true'); t.after(btn); t._yBtn = btn;
@@ -145,7 +147,7 @@
     }
     if (!pop.hasAttribute('role')) pop.setAttribute('role', 'dialog');
     const popOpts = { width: opts.width, align: opts.align || pop.dataset.align || anchor.dataset.yAlign || anchor.dataset.align };
-    if (!on()) { pop.style.position = 'fixed'; pop.style.zIndex = 'var(--y-z-dropdown, 1000)'; pop.style.background = 'var(--y-color-bg-canvas, Canvas)'; }
+    if (!on()) { pop.style.position = 'fixed'; pop.style.zIndex = 'var(--y-z-dropdown, 1000)'; pop.style.background = 'var(--y-color-bg-dialog, var(--y-color-bg-canvas, Canvas))'; }
     (anchor.closest('dialog[open]') || document.body).appendChild(pop);
     place(pop, anchor, popOpts);
     anchor.setAttribute('aria-expanded', 'true');
@@ -534,6 +536,7 @@
           l.id = lid;
         }
         if (!btn.hasAttribute('aria-labelledby')) btn.setAttribute('aria-labelledby', l.id);
+        l.addEventListener('click', (e) => { if (btn.contains(e.target)) return; e.preventDefault(); btn.focus(); });
       }
     }
     inp.hidden = true; inp.tabIndex = -1; inp.after(btn); inp._yBtn = btn;
