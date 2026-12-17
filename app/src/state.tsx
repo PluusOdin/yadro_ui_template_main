@@ -1,11 +1,12 @@
 // Общее состояние шаблона: сотрудник, модель, приложения, личные настройки шаблона, уведомления, сообщения и диалоги.
 // Без библиотеки состояния: контекст React и запросы. Работает сессией интерфейса (06-ui-shell.md, А-33): флажки
 // настройки в ней выключены, вход в /config_core — признак me.config.
+import { X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { shell } from './bridge.ts';
 import { call, errorText, type Me } from './api/client.ts';
 import type { ModelM, ObjectM } from './api/model.ts';
-import { setZone } from './time.ts';
+import { setCompanyZone, setZone } from './time.ts';
 
 /**
  * Личные настройки шаблона — свой документ шаблона в /me/settings (Ин-60): ядро его не видит и не затирает.
@@ -16,8 +17,15 @@ export interface Settings {
   timezone?: string;
   /** Последний открытый вид объекта. */
   lastView?: Record<string, string>;
-  /** Раскрытые разделы меню (Оргструктура, приложения). */
+  /** Раскрытые разделы меню (приложения). */
   open?: Record<string, boolean>;
+  /**
+   * Свои колонки списка (как settings.columns в ядре): ключ — объект («Все записи») или «объект:вид» (общий вид).
+   * У своего сохранённого вида колонки — в самом виде.
+   */
+  columns?: Record<string, string[]>;
+  /** Показывать колонку ID в списке объекта /o/<ключ> (по умолчанию скрыта). */
+  showIdColumn?: Record<string, boolean>;
 }
 const READ_ONLY = ['theme', 'timezone'] as const;
 
@@ -41,6 +49,7 @@ interface AskState extends Ask { id: number; resolve: (v: string | boolean | nul
 
 interface Ctx {
   me: Me;
+  systemName: string;
   model: ModelM;
   object(key: string): ObjectM | undefined;
   settings: Settings;
@@ -76,6 +85,7 @@ function Toasts({ list }: { list: Toast[] }) {
   );
 }
 
+/** Диалог подтверждения/ввода на классах Кит 2 (без системных confirm/prompt). */
 function AskDialog({ a, close }: { a: AskState; close: (v: string | boolean | null) => void }) {
   const [v, setV] = useState(a.input?.value ?? '');
   const ok = useRef<HTMLButtonElement>(null);
@@ -87,20 +97,34 @@ function AskDialog({ a, close }: { a: AskState; close: (v: string | boolean | nu
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
   }, [a, close]);
+  const downOnOverlay = useRef(false);
   const done = () => close(a.input ? (v.trim() || null) : true);
   return (
-    <>
-      <div className="scrim top-layer" onClick={() => close(a.input ? null : false)} />
-      <form className="dialog" role="alertdialog" aria-modal="true" aria-label={a.title} onSubmit={(e) => { e.preventDefault(); done(); }}>
-        <h2>{a.title}</h2>
-        {a.text && <p className="muted">{a.text}</p>}
-        {a.input && <label className="fld">{a.input.label}<input ref={field} value={v} onChange={(e) => setV(e.target.value)} /></label>}
-        <div className="row-flex end">
-          <button type="button" className="btn ghost" onClick={() => close(a.input ? null : false)}>Отмена</button>
-          <button ref={ok} type="submit" className={`btn ${a.danger ? 'danger solid' : 'pri'}`} disabled={!!a.input && !v.trim()}>{a.ok ?? 'Да'}</button>
+    <div
+      className="m-overlay"
+      onMouseDown={(e) => { downOnOverlay.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (downOnOverlay.current && e.target === e.currentTarget) close(a.input ? null : false); }}
+    >
+      <form className="y-dialog m-modal" role="alertdialog" aria-modal="true" aria-label={a.title} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); done(); }}>
+        <div className="y-dialog__head">
+          <h2 className="y-dialog__title">{a.title}</h2>
+          <button type="button" className="y-btn y-btn--ghost y-btn--icon y-btn--sm" aria-label="Закрыть" onClick={() => close(a.input ? null : false)}><X size={16} /></button>
+        </div>
+        <div className="y-dialog__body y-stack">
+          {a.text && <p className="y-muted m-text">{a.text}</p>}
+          {a.input && (
+            <label className="y-field">
+              <span className="y-field__label">{a.input.label}</span>
+              <input ref={field} className="y-input" value={v} onChange={(e) => setV(e.target.value)} />
+            </label>
+          )}
+        </div>
+        <div className="y-dialog__foot">
+          <button type="button" className="y-btn y-btn--ghost" onClick={() => close(a.input ? null : false)}>Отмена</button>
+          <button ref={ok} type="submit" className={`y-btn ${a.danger ? 'y-btn--danger' : 'y-btn--primary'}`} disabled={!!a.input && !v.trim()}>{a.ok ?? 'Да'}</button>
         </div>
       </form>
-    </>
+    </div>
   );
 }
 
@@ -113,12 +137,13 @@ export interface AppInit {
 }
 
 export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; children: ReactNode }) {
+  useMemo(() => { setCompanyZone(me.system?.timezone); }, [me.system?.timezone]);
+  const systemName = me.system?.name?.trim() || 'Ядро';
   const [model, setModel] = useState<ModelM | null>(init?.model ?? null);
   const [settings, setSettings] = useState<Settings>(() => {
     if (init?.settingsOk) setZone(init.settings.timezone);
     return init?.settings ?? {};
   });
-  // null — настройки ещё не пришли; false — не загрузились: тогда не сохраняем, чтобы не затереть их на сервере.
   const [settingsOk, setSettingsOk] = useState<boolean | null>(init ? init.settingsOk : null);
   const current = useRef<Settings>(init?.settings ?? {});
   const [apps, setApps] = useState<AppMenu[]>(init?.apps ?? []);
@@ -140,8 +165,6 @@ export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; ch
   const closeAsk = useCallback((v: string | boolean | null) => setAsks((l) => { l[0]?.resolve(v); return l.slice(1); }), []);
 
   const loadModel = useCallback(async () => { setModel(await call<ModelM>('GET', '/model')); }, []);
-  // Сбой /apps не обнуляет список: иначе пропали бы меню и место чатов, а открытые экраны fill пересоздались бы в режиме
-  // auto. Первый список — до трёх попыток через секунду; не пришёл — экраны открываются без него (режим auto).
   const loadApps = useCallback(async () => {
     for (let i = 0; ; i++) {
       try {
@@ -166,7 +189,6 @@ export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; ch
       );
       void loadApps();
     } else if (init.apps == null) void loadApps();
-    // Модель и приложения — при возврате на вкладку: заголовок версии модели (Ин-18) из рамки шаблона не виден.
     const vis = () => {
       if (document.visibilityState !== 'visible') return;
       loadModel().catch(() => undefined);
@@ -186,15 +208,14 @@ export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; ch
   }, [settingsOk]);
 
   const value = useMemo<Ctx | null>(() => (model && settingsOk !== null ? {
-    me, model,
-    // По основному ключу, а если его сменили — по любому ID объекта (Д-22): ссылка с прежним ID не ломается.
+    me, systemName, model,
     object: (key) => model.objects.find((o) => o.key === key && !o.deleted) ?? model.objects.find((o) => !o.deleted && o.ids?.some((x) => x.id === key)),
     settings, saveSettings, apps, appsLoaded, toast, fail, reloadModel: loadModel,
     confirm: async (a) => (await ask(a)) === true,
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
-  } : null), [me, model, settings, saveSettings, apps, appsLoaded, toast, fail, loadModel, ask]);
+  } : null), [me, systemName, model, settings, saveSettings, apps, appsLoaded, toast, fail, loadModel, ask]);
 
-  if (!value) return <div className="center"><span className="y-spinner" aria-label="Загрузка" /><Toasts list={toasts} /></div>;
+  if (!value) return <div className="center"><span className="y-spinner" role="status" aria-label="Загрузка" /><Toasts list={toasts} /></div>;
   return (
     <AppCtx.Provider value={value}>
       {children}

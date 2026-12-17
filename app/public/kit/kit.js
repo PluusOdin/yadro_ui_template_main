@@ -55,10 +55,23 @@
     for (const a of ['aria-label', 'aria-labelledby', 'aria-describedby', 'title']) if (t.hasAttribute(a)) btn.setAttribute(a, t.getAttribute(a));
     btn._yTitle = btn.getAttribute('title');
     if (t.id) btn.id = `${t.id}__btn`;
-    // Подпись: label for=id переводим на замену; у оборачивающего label — его текст без самого поля, а щелчок
-    // по подписи ставит фокус на замену, а не на спрятанный исходный элемент.
+    // Подпись: не привязываем label[for] напрямую к button — иначе клик по подписи открывает список/календарь
+    // (включая попытку закрыть уже открытый попап). Связь для доступности — aria-labelledby; щелчок по подписи только
+    // ставит фокус на замену (06-ui-kit2.md), список не открывает.
     for (const l of [...(t.labels || [])]) {
-      if (t.id && l.htmlFor === t.id) { l.htmlFor = btn.id; continue; }
+      if (t.id && l.htmlFor === t.id) {
+        l.removeAttribute('for');
+        l.addEventListener('click', (e) => { if (btn.contains(e.target)) return; e.preventDefault(); btn.focus(); });
+        if (!btn.hasAttribute('aria-label') && !btn.hasAttribute('aria-labelledby')) {
+          if (!l.id) {
+            let lid = `${t.id}__lbl`;
+            if (document.getElementById(lid)) lid = `${lid}_${Math.random().toString(36).slice(2, 6)}`;
+            l.id = lid;
+          }
+          btn.setAttribute('aria-labelledby', l.id);
+        }
+        continue;
+      }
       if (!btn.hasAttribute('aria-label') && !btn.hasAttribute('aria-labelledby')) {
         const text = [...l.childNodes].filter((n) => n !== t && n !== btn && !(n.contains && n.contains(t))).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
         if (text) btn.setAttribute('aria-label', text);
@@ -134,7 +147,7 @@
     }
     if (!pop.hasAttribute('role')) pop.setAttribute('role', 'dialog');
     const popOpts = { width: opts.width, align: opts.align || pop.dataset.align || anchor.dataset.yAlign || anchor.dataset.align };
-    if (!on()) { pop.style.position = 'fixed'; pop.style.zIndex = 'var(--y-z-dropdown, 1000)'; pop.style.background = 'var(--y-color-bg-canvas, Canvas)'; }
+    if (!on()) { pop.style.position = 'fixed'; pop.style.zIndex = 'var(--y-z-dropdown, 1000)'; pop.style.background = 'var(--y-color-bg-dialog, var(--y-color-bg-canvas, Canvas))'; }
     (anchor.closest('dialog[open]') || document.body).appendChild(pop);
     place(pop, anchor, popOpts);
     anchor.setAttribute('aria-expanded', 'true');
@@ -513,7 +526,19 @@
     btn.type = 'button'; btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
     for (const a of ['aria-label', 'title']) if (inp.hasAttribute(a)) btn.setAttribute(a, inp.getAttribute(a));
     if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', 'Цвет');
-    if (inp.id) { btn.id = `${inp.id}__btn`; document.querySelectorAll(`label[for="${inp.id}"]`).forEach((l) => (l.htmlFor = btn.id)); }
+    if (inp.id) {
+      btn.id = `${inp.id}__btn`;
+      for (const l of [...(inp.labels || [])]) {
+        l.removeAttribute('for');
+        if (!l.id) {
+          let lid = `${inp.id}__lbl`;
+          if (document.getElementById(lid)) lid = `${lid}_${Math.random().toString(36).slice(2, 6)}`;
+          l.id = lid;
+        }
+        if (!btn.hasAttribute('aria-labelledby')) btn.setAttribute('aria-labelledby', l.id);
+        l.addEventListener('click', (e) => { if (btn.contains(e.target)) return; e.preventDefault(); btn.focus(); });
+      }
+    }
     inp.hidden = true; inp.tabIndex = -1; inp.after(btn); inp._yBtn = btn;
     // Цвет — через CSSOM (style.background), а не атрибут style: строгая CSP страницы его не пропустит.
     const dotOf = (c) => { const i = el('i', 'y-color__dot'); i.style.background = hex6(c) || 'transparent'; return i; };

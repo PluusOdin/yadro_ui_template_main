@@ -1,14 +1,15 @@
-// Страницы шаблона по адресу (06-ui-shell.md, Ин-63): обязательные адреса /r/, /o/, /a/ и свои — «/» («Сотрудники»),
-// /org/employees, /org/structure, /chats#<путь приложения чатов>.
-// Незнакомый адрес — «нет такой страницы» с путём на главную.
-import { Component, type ReactNode } from 'react';
+// Страницы шаблона по адресу (06-ui-shell.md, Ин-63): обязательные адреса /r/, /o/, /a/, главная «/»
+// (автопереход к первому активному приложению или пустое состояние, если приложений нет) и /chats#<путь>.
+import { LayoutGrid, MessageSquare, Puzzle } from 'lucide-react';
+import { Component, useEffect, type MouseEvent, type ReactNode } from 'react';
 import { AppScreen } from './apps/AppScreen.tsx';
+import { ChatPage, chatsApp } from './chats/Chats.tsx';
 import { ObjectPage } from './list/ObjectPage.tsx';
-import { ChatPage } from './chats/Chats.tsx';
-import { Employees, Structure } from './pages/Org.tsx';
 import { RecordPage } from './record/RecordPage.tsx';
-import { linkProps, useRoute } from './router.ts';
+import { linkProps, navigate, useRoute } from './router.ts';
 import { Layout } from './shell/Layout.tsx';
+import { screenPath, screensOf } from './shell/menu.ts';
+import { useApp } from './state.tsx';
 
 /** Граница ошибок страницы: ошибка не гасит весь шаблон — сообщение и путь на главную. */
 class Guard extends Component<{ children: ReactNode }, { error: string | null }> {
@@ -23,28 +24,69 @@ class Guard extends Component<{ children: ReactNode }, { error: string | null }>
 function Missing({ title, text }: { title: string; text?: string }) {
   return (
     <Layout crumbs={[{ title }]}>
-      <div className="box sec" role="alert">
-        <b>{title}</b>
-        {text && <span className="muted small">{text}</span>}
-        <a {...linkProps('/')}>На главную</a>
+      <div className="y-empty m-empty-page" role="alert">
+        <span className="y-empty__icon" aria-hidden="true"><LayoutGrid /></span>
+        <div className="y-empty__title">{title}</div>
+        {text && <p className="y-empty__text">{text}</p>}
+        <a className="y-btn" {...linkProps('/')}>На главную</a>
       </div>
+    </Layout>
+  );
+}
+
+/** Главная «/»: если есть активное приложение с экранами — сразу открываем его первый экран; иначе — подсказка. */
+function Home() {
+  const { me, apps, appsLoaded } = useApp();
+  const chats = chatsApp(apps);
+  const withScreens = apps.filter((a) => a.status === 'active' && a.menu.length > 0 && a.code !== chats?.app.code);
+  const firstEntry = withScreens.map((a) => [a, screensOf(a, apps)[0]] as const).find(([, s]) => s);
+  const target = firstEntry?.[1] ? screenPath(firstEntry[0].code, firstEntry[1]) : null;
+  const { path } = useRoute();
+
+  useEffect(() => {
+    if (!appsLoaded || !target) return;
+    // На телефоне «/» показывает полноэкранное меню — не перекидываем, чтобы пользователь сам выбрал раздел. Прежние
+    // адреса /org/… — на «/»: меню на весь экран открывается только там, иначе остался бы вечный индикатор загрузки.
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      if (path !== '/') void navigate('/', { replace: true });
+      return;
+    }
+    void navigate(target, { replace: true });
+  }, [appsLoaded, target, path]);
+
+  const openApps = (e: MouseEvent) => { e.preventDefault(); void navigate('/config_core/settings/apps'); };
+
+  return (
+    <Layout crumbs={[{ title: 'Главная' }]}>
+      {!appsLoaded || target ? (
+        <div className="center"><span className="y-spinner" role="status" aria-label="Загрузка" /></div>
+      ) : (
+        <div className="y-empty m-empty-page">
+          <span className="y-empty__icon" aria-hidden="true"><Puzzle /></span>
+          <div className="y-empty__title">Приложений пока нет</div>
+          <p className="y-empty__text">
+            {me.config
+              ? 'Установите первое приложение в разделе «Настройки → Приложения», и его экраны появятся в меню слева.'
+              : 'Когда администратор установит приложения, их разделы появятся в меню слева.'}
+          </p>
+          <div className="y-row">
+            {me.config && <a className="y-btn y-btn--primary" href="/config_core/settings/apps" onClick={openApps}>Открыть приложения</a>}
+            {chats && <a className="y-btn" {...linkProps('/chats')}><MessageSquare size={16} />Открыть чаты</a>}
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }
 
 function Pages() {
   const { path, hash } = useRoute();
-  // Главная — «Сотрудники», как в прототипе (первый раздел меню).
-  // «/» и /org/employees — один экземпляр: переход между ними не грузит список заново (на телефоне «/» закрыта меню —
-  // список грузится, когда страница станет видна).
-  if (path === '/' || path === '/org/employees') return <Employees />;
-  if (path === '/org/structure') return <Structure />;
+  if (path === '/' || path === '/org' || path.startsWith('/org/')) return <Home />;
   if (path === '/chats') return <ChatPage />;
   let m: RegExpMatchArray | null;
   if ((m = /^\/o\/([^/]+)$/.exec(path))) {
     let key: string;
     try { key = decodeURIComponent(m[1] as string); } catch { key = ''; }
-    // Ключ — объект: при переходе к другому объекту состояние списка (вид, фильтры, выбор) начинается заново.
     return <ObjectPage key={key} objectKey={key} />;
   }
   if ((m = /^\/r\/([0-9a-f-]{36})$/i.exec(path))) return <RecordPage id={m[1] as string} />;

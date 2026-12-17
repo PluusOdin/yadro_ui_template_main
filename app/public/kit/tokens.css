@@ -36,34 +36,37 @@
 /* ── 2. Смысловые — светлая тема ───────────────────────────────────────────── */
 :root {
   color-scheme: light;
-  /* поверхности по слоям: страница → карточка → приподнятое (меню, шторка) → под оверлеем; «утопленное» — поля, подложки */
-  --y-color-bg-canvas: var(--y-p-gray-0);
+  /* поверхности по слоям: мягкий фон страницы (#f4f6f9) → чисто белые карточки/таблицы/поля/окна с лёгкой тенью */
+  --y-color-bg-canvas: #f4f6f9;
   --y-color-bg-surface: var(--y-p-gray-0);
   --y-color-bg-raised: var(--y-p-gray-0);
   --y-color-bg-overlay: var(--y-p-gray-0);
-  --y-color-bg-sunken: var(--y-p-gray-50);
-  --y-color-bg-side: var(--y-p-gray-50);
-  --y-color-bg-hover: var(--y-p-gray-100);
-  --y-color-bg-pressed: var(--y-p-gray-200);
+  --y-color-bg-control: var(--y-p-gray-0);
+  --y-color-bg-dialog: var(--y-p-gray-0);
+  --y-color-bg-table-head: #f8f9fb;
+  --y-color-bg-sunken: #ebeff5;
+  --y-color-bg-side: var(--y-p-gray-0);
+  --y-color-bg-hover: #eef1f6;
+  --y-color-bg-pressed: #e3e7f0;
   --y-color-bg-selected: var(--y-p-blue-50);
-  /* переключатель (y-segmented) — как «Меню / Чаты» в «Плюс один» (07.12.2026): дорожка светлее страницы, включённый пункт — цвета страницы с обводкой */
-  --y-color-segment-track: var(--y-p-gray-100);
+  /* переключатель (y-segmented): дорожка чуть глубже страницы, активный пункт — белый с обводкой и тенью */
+  --y-color-segment-track: #e8ecf2;
   --y-color-segment-on: var(--y-p-gray-0);
   --y-color-bg-disabled: var(--y-p-gray-100);
   --y-color-bg-inverse: var(--y-p-gray-900);
-  --y-color-scrim: rgba(255, 255, 255, .6);
+  --y-color-scrim: rgba(15, 23, 42, .42);
   /* текст и иконки */
   --y-color-text: var(--y-p-gray-900);
-  --y-color-text-muted: var(--y-p-gray-500);
-  --y-color-text-subtle: var(--y-p-gray-400);
+  --y-color-text-muted: #58606e;
+  --y-color-text-subtle: #858e9c;
   --y-color-text-disabled: var(--y-p-gray-400);
   --y-color-text-inverse: var(--y-p-gray-0);
   --y-color-text-link: var(--y-p-blue-600);
-  --y-color-icon: var(--y-p-gray-500);
-  /* линии */
-  --y-color-border: var(--y-p-gray-200);
-  --y-color-border-strong: var(--y-p-gray-300);
-  --y-color-border-input: var(--y-p-gray-200);
+  --y-color-icon: #58606e;
+  /* линии: разделители мягкие, рамки полей и кнопок контрастнее (как в тёмной теме) */
+  --y-color-border: #dfe3ea;
+  --y-color-border-strong: #c5ccd8;
+  --y-color-border-input: #cfd5df;
   --y-color-focus: var(--y-p-blue-600);
   /* роли: основной (solid), -subtle (фон метки), -text (текст на -subtle), -hover (наведение на solid), -on (текст на solid) */
   --y-color-accent: var(--y-p-blue-600); --y-color-accent-hover: var(--y-p-blue-700); --y-color-accent-subtle: var(--y-p-blue-50); --y-color-accent-text: var(--y-p-blue-700); --y-color-accent-on: #fff;
@@ -80,6 +83,7 @@
   /* исходящее сообщение чата (как в чатах main) */
   --y-color-msg-out: #dbeafe; --y-color-msg-out-line: #bfdbfe;
   /* тени */
+  --y-shadow-card: 0 1px 2px rgba(15, 23, 42, .05);
   --y-shadow-sm: 0 1px 2px rgba(15, 23, 42, .08);
   --y-shadow-ring: 0 1px 2px rgba(15, 23, 42, .08), 0 0 0 1px var(--y-color-border);
   --y-shadow-md: 0 4px 16px rgba(15, 23, 42, .10);
@@ -95,8 +99,11 @@
   --y-color-bg-surface: var(--y-p-ink-850);
   --y-color-bg-raised: var(--y-p-ink-800);
   --y-color-bg-overlay: var(--y-p-ink-750);
+  --y-color-bg-control: var(--y-p-ink-900);
+  --y-color-bg-dialog: var(--y-p-ink-900);
+  --y-color-bg-table-head: var(--y-p-ink-850);
   --y-color-bg-sunken: var(--y-p-ink-950);
-  --y-color-bg-side: var(--y-p-ink-850);
+  --y-color-bg-side: var(--y-p-ink-900);
   --y-color-bg-hover: var(--y-p-ink-700);
   --y-color-bg-pressed: var(--y-p-ink-600);
   --y-color-bg-selected: var(--y-p-blue-900);
@@ -127,6 +134,7 @@
   --y-color-data-5: var(--y-p-cyan-500); --y-color-data-6: var(--y-p-pink-500); --y-color-data-7: var(--y-p-teal-500); --y-color-data-8: var(--y-p-red-500);
   --y-color-data-grid: var(--y-p-ink-700); --y-color-data-axis: var(--y-p-ink-300);
   --y-color-msg-out: rgba(59, 130, 246, .15); --y-color-msg-out-line: rgba(96, 165, 250, .22);
+  --y-shadow-card: none;
   --y-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --y-shadow-ring: 0 1px 2px rgba(0, 0, 0, .4), 0 0 0 1px var(--y-color-border);
   --y-shadow-md: 0 4px 16px rgba(0, 0, 0, .45);

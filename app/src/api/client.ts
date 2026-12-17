@@ -83,7 +83,14 @@ export type Res<K extends keyof Api> = Api[K]['response'];
 export type ListOut = Res<'POST /objects/{object}/records/query'>;
 /** Запись в списке; у одной записи (GET /records/{id}) — ещё и refs. */
 export type RecordOut = ListOut['items'][number];
-export type Me = Res<'GET /me'>;
+/** Общие настройки установки в GET /me (ядро 0.35.0, раздел «Основные»): название и часовой пояс компании. */
+export interface SystemInfo {
+  name: string;
+  timezone: string;
+  phoneCountry: string;
+  domain: string;
+}
+export type Me = Res<'GET /me'> & { system?: SystemInfo };
 export type Ref = ListOut['refs'][string];
 
 /** Понятный текст ошибки API для человека: без кода в начале и без номеров правил в скобках. */

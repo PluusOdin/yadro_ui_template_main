@@ -2,7 +2,7 @@
    Значения — переменные кита шаблона (./kit/tokens.css, кит 2): шаблон рисует себя ими. Тёмная тема —
    data-theme="dark" на <html>, её ставит библиотека моста по сообщению страницы ядра (Ин-74). */
 :root {
-  --bg: var(--y-bg, #ffffff); --side: var(--y-bg, #ffffff); --card: var(--y-surface, #ffffff); --fg: var(--y-fg, #121620);
+  --bg: var(--y-bg, #f4f6f9); --side: var(--y-color-bg-side, #ffffff); --card: var(--y-surface, #ffffff); --fg: var(--y-fg, #121620);
   --muted: var(--y-muted, #6b7180); --line: var(--y-line, #e3e6eb); --hover: var(--y-hover, #eff1f4);
   --hover-soft: color-mix(in srgb, var(--hover) 60%, transparent); --seg: var(--y-color-bg-sunken, #f3f4f6);
   --accent: var(--y-accent, #2563eb); --accent-fg: var(--y-accent-fg, #ffffff); --accent-soft: var(--y-accent-soft, #eaf1fe);
@@ -69,7 +69,7 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .side-foot { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 12px; }
 .side-foot .nav { min-height: 36px; padding: 7px 12px; }
 .main { min-width: 0; display: flex; flex-direction: column; }
-.top { position: sticky; top: 0; z-index: 3; background: var(--bg); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 16px; padding: 12px 24px; min-height: 64px; }
+.top { position: sticky; top: 0; z-index: 3; background: var(--side); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 16px; padding: 12px 24px; min-height: 64px; }
 .crumbs { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; }
 .crumb { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .crumbs a { color: var(--muted); text-decoration: none; }
