@@ -19,6 +19,11 @@ export interface Settings {
   lastView?: Record<string, string>;
   /** Раскрытые разделы меню (приложения). */
   open?: Record<string, boolean>;
+  /**
+   * Свои колонки списка (как settings.columns в ядре): ключ — объект («Все записи») или «объект:вид» (общий вид).
+   * У своего сохранённого вида колонки — в самом виде.
+   */
+  columns?: Record<string, string[]>;
   /** Показывать колонку ID в списке объекта /o/<ключ> (по умолчанию скрыта). */
   showIdColumn?: Record<string, boolean>;
 }

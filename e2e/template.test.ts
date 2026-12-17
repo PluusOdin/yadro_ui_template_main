@@ -307,6 +307,83 @@ for (const w of WIDTHS) {
       await ctx.close();
     });
 
+    test('колонки: общий вид ядра «Колонки по умолчанию» — колонки «Всех записей»; свои — запоминаются (в «Всех записях» и в своём виде)', async () => {
+      // Колонки «для всех» сохраняет в /config_core сотрудник с правом «Модель: изменять» — здесь администратор через API.
+      const m = await stand.db.call('GET', '/model', { cookie: stand.admin });
+      assert.equal(m.status, 200, m.text);
+      const deal = (m.json.objects as { key: string; fields: { id: string; title: string }[] }[]).find((x) => x.key === 'deal');
+      const titleOf = (id: string) => deal?.fields.find((f) => f.id === id)?.title as string;
+      const [name, stage, company] = [titleOf('title'), titleOf('stage'), titleOf('company')];
+      assert.ok(name && stage && company, 'поля сделки');
+      const v = await stand.db.call('POST', '/objects/deal/views', {
+        cookie: stand.admin,
+        body: { title: 'Колонки по умолчанию', shared: true, kind: 'table', columns: ['title', 'stage'], sort: [], where: [], groupBy: null, widths: {} },
+      });
+      assert.equal(v.status, 201, v.text);
+      const { ctx, page } = await context(w.width, w.height);
+      // Личные настройки шаблона — PUT /me/settings без ожидания ответа: перед перезагрузкой ждём его.
+      const settingsSaved = () => page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/me/settings'));
+      const colsDialog = async (shell: FrameLocator) => {
+        await shell.getByRole('button', { name: 'Колонки', exact: true }).click();
+        return shell.getByRole('dialog', { name: /^Колонки: / });
+      };
+      try {
+        let shell = await enter(page, 'ivanov', '/o/deal');
+        await allRecords(shell);
+        await shell.getByRole('cell', { name: /Поставка станков/ }).waitFor();
+        // Свои колонки от прошлого упавшего прогона — снять, чтобы начать с колонок общего вида.
+        let cols = await colsDialog(shell);
+        const reset = cols.getByRole('button', { name: 'Сбросить' });
+        if (await reset.count()) await reset.click(); else await cols.getByRole('button', { name: 'Закрыть' }).click();
+        await cols.waitFor({ state: 'detached' });
+        await shell.getByRole('columnheader', { name: stage }).waitFor();
+        assert.equal(await shell.getByRole('columnheader', { name: company }).count(), 0, 'колонки — из общего вида колонок');
+        assert.equal(await shell.locator('select.y-select option', { hasText: 'Колонки по умолчанию' }).count(), 0, 'в списке видов его нет');
+        // «Все записи»: убрать «Этап» — после перезагрузки его нет.
+        cols = await colsDialog(shell);
+        await cols.getByRole('button', { name: `Убрать: ${stage}` }).click();
+        let saved = settingsSaved();
+        await cols.getByRole('button', { name: 'Сохранить', exact: true }).click();
+        await shell.getByText('Колонки сохранены').waitFor();
+        await saved;
+        await shell.getByRole('columnheader', { name: stage }).waitFor({ state: 'detached' });
+        await page.reload();
+        shell = page.frameLocator('iframe.shell-frame');
+        await allRecords(shell);
+        await shell.getByRole('cell', { name: /Поставка станков/ }).waitFor();
+        assert.equal(await shell.getByRole('columnheader', { name: stage }).count(), 0, 'свои колонки запомнились');
+        await shell.getByRole('columnheader', { name }).waitFor();
+        // «Сбросить» — снова колонки общего вида.
+        cols = await colsDialog(shell);
+        saved = settingsSaved();
+        await cols.getByRole('button', { name: 'Сбросить' }).click();
+        await shell.getByText('Колонки сброшены').waitFor();
+        await saved;
+        await shell.getByRole('columnheader', { name: stage }).waitFor();
+        // Свой вид: колонки — в самом виде; «Все записи» от этого не меняются.
+        await shell.getByTitle('Сохранить вид').click();
+        const dlg = shell.getByRole('alertdialog', { name: 'Сохранить вид' });
+        await dlg.getByLabel('Название вида').fill(`Колонки ${w.width}`);
+        await dlg.getByRole('button', { name: 'Сохранить' }).click();
+        await shell.getByText('Вид сохранён').waitFor();
+        cols = await colsDialog(shell);
+        await cols.getByRole('button', { name: `Убрать: ${stage}` }).click();
+        await cols.getByRole('button', { name: 'Сохранить', exact: true }).click();
+        await shell.getByText('Колонки сохранены').waitFor();
+        await shell.getByRole('columnheader', { name: stage }).waitFor({ state: 'detached' });
+        await page.waitForURL(/\?view=[0-9a-f-]{36}$/);
+        await page.reload();
+        shell = page.frameLocator('iframe.shell-frame');
+        await shell.getByRole('cell', { name: /Поставка станков/ }).waitFor();
+        assert.equal(await shell.getByRole('columnheader', { name: stage }).count(), 0, 'колонки своего вида сохранены в виде');
+        await allRecords(shell);
+        await shell.getByRole('columnheader', { name: stage }).waitFor();
+      } finally {
+        await ctx.close();
+        await stand.db.call('DELETE', `/views/${v.json.id}`, { cookie: stand.admin });
+      }
+    });
+
     test('канбан: после «Показать ещё» правка карточки не теряет первые карточки', async () => {
       // 200 новых сделок Иванова — первая порция доски (200); прежние сделки уходят во вторую.
       const ops = Array.from({ length: 200 }, (_, i) => ({ op: 'create', object: 'deal', values: { title: `Пакет ${w.width}-${i}`, stage: 'new', responsible: stand.db.e.ivanov } }));

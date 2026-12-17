@@ -21,6 +21,11 @@ export interface View {
 
 const ID_COL = '$id';
 const PAGE_SIZE = 100;
+/**
+ * Общий вид колонок «для всех» — его сохраняет в /config_core сотрудник с правом «Модель: изменять» (ядро 0.35.0):
+ * это колонки «Всех записей», в списке видов его нет (как в ядре).
+ */
+const SHARED_COLS = 'Колонки по умолчанию';
 interface ManualRobot { id: string; title: string; paused?: boolean }
 const TYPE_RU: Record<string, string> = {
   string: 'Строка', text: 'Текст', richtext: 'Текст', extkey: 'Внешний ключ', number: 'Число', money: 'Деньги',
@@ -48,6 +53,8 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   const trash = route.query.get('trash') === '1';
   const [views, setViews] = useState<View[]>([]);
   const [view, setView] = useState<View | null>(null);
+  // «Все записи» объекта: вид по умолчанию с колонками общего вида SHARED_COLS, если он есть.
+  const [allView, setAllView] = useState<View | null>(null);
   const [temp, setTemp] = useState<Cond[]>([]);
   const [q, setQ] = useState('');
   const [items, setItems] = useState<RecordOut[]>([]);
@@ -65,6 +72,16 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   const reqSeq = useRef(0);
   const { fail } = app;
 
+  // Свои колонки (личные настройки шаблона) — у «Всех записей» и общих видов; свой вид хранит колонки сам.
+  // Ключ — основной ключ объекта (как lastView и showIdColumn), а не адрес: /o/<прежний ID> — тот же объект (Д-22).
+  const colsKey = (v: View) => { const k = o?.key ?? objectKey; return v.id ? `${k}:${v.id}` : k; };
+  const withMine = (v: View): View => {
+    if (v.id && !v.shared) return v;
+    // Колонки удалённых или скрытых полей пропускаются; не осталось ни одной — колонки самого вида.
+    const mine = app.settings.columns?.[colsKey(v)]?.filter((k) => o?.fields.some((f) => f.id === k && !f.deleted));
+    return mine?.length ? { ...v, columns: mine } : v;
+  };
+
   useEffect(() => {
     if (!o) { setRobots([]); return; }
     let cancelled = false;
@@ -79,12 +96,17 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   useEffect(() => {
     if (!o) return;
     let cancelled = false;
+    const base = defaultView(o);
     call<{ items: View[] }>('GET', `/objects/${encodeURIComponent(o.key)}/views`).then((r) => {
       if (cancelled) return;
-      setViews(r.items);
+      const sharedCols = r.items.find((v) => v.shared && v.title === SHARED_COLS);
+      const list = r.items.filter((v) => v !== sharedCols);
+      const all = sharedCols ? { ...base, columns: sharedCols.columns, widths: sharedCols.widths ?? {} } : base;
+      setViews(list);
+      setAllView(all);
       const want = route.query.get('view') ?? app.settings.lastView?.[o.key];
-      setView(r.items.find((v) => v.id === want) ?? r.items[0] ?? defaultView(o));
-    }, () => { if (!cancelled) setView(defaultView(o)); });
+      setView(withMine(list.find((v) => v.id === want) ?? list[0] ?? all));
+    }, () => { if (cancelled) return; setAllView(base); setView(withMine(base)); });
     return () => { cancelled = true; };
   }, [o?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -139,10 +161,9 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   if (!view) return <Layout crumbs={[{ title: o.title }]}><div className="y-muted">Загрузка…</div></Layout>;
 
   const showId = Boolean(app.settings.showIdColumn?.[o.key]);
-  const setShowId = (on: boolean) => app.saveSettings({ showIdColumn: { ...(app.settings.showIdColumn ?? {}), [o.key]: on } });
 
   const pickView = (v: View) => {
-    setView(v);
+    setView(withMine(v));
     setTemp([]);
     if (v.id) { setQuery({ view: v.id }, { replace: true }); app.saveSettings({ lastView: { ...(app.settings.lastView ?? {}), [o.key]: v.id } }); }
     else {
@@ -219,6 +240,39 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
       reload();
     } finally { setRobotBusy(false); }
   };
+  // Колонки запоминаются, как в ядре: свой вид — в самом виде; «Все записи» и общий вид — в личных настройках шаблона
+  // (общий вид сессией шаблона не меняется, А-33). Колонка ID — личная настройка объекта.
+  const ownView = !!view.id && !view.shared;
+  const saveCols = async (ids: string[]) => {
+    const hasId = ids.includes(ID_COL);
+    const cols = ids.filter((x) => x !== ID_COL);
+    if (!cols.length) return;
+    const patch = {
+      ...(ownView ? {} : { columns: { ...(app.settings.columns ?? {}), [colsKey(view)]: cols } }),
+      showIdColumn: { ...(app.settings.showIdColumn ?? {}), [o.key]: hasId },
+    };
+    if (ownView) {
+      // Сначала вид на сервере: не сохранился — окно остаётся открытым, а таблица — прежней.
+      try {
+        const saved = await call<View>('PATCH', `/views/${view.id}`, { body: { columns: cols } });
+        setViews((l) => l.map((x) => (x.id === saved.id ? saved : x)));
+      } catch (e) { app.fail(e); throw e; }
+    }
+    patchView({ columns: cols });
+    app.saveSettings(patch);
+    app.toast('Колонки сохранены');
+  };
+  // «Сбросить» (как в ядре) — снять свои колонки и колонку ID: снова колонки «Всех записей» или общего вида. У своего
+  // вида колонки — сам вид, их меняют в окне колонок; сброс снимает только колонку ID.
+  const resetCols = () => {
+    const { [colsKey(view)]: _drop, ...rest } = app.settings.columns ?? {};
+    void _drop;
+    const { [o.key]: _id, ...restId } = app.settings.showIdColumn ?? {};
+    void _id;
+    if (!ownView) patchView({ columns: (view.id ? views.find((v) => v.id === view.id)?.columns : allView?.columns) ?? defaultView(o).columns });
+    app.saveSettings({ ...(ownView ? {} : { columns: rest }), showIdColumn: restId });
+    app.toast('Колонки сброшены');
+  };
   const canDeleteAll = selected.size > 0 && items.filter((x) => selected.has(x.id)).every((x) => x.access.delete);
   const activeConds = [...view.where, ...temp];
 
@@ -241,7 +295,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
           <input className="y-input" aria-label="Поиск" placeholder="Поиск по тексту или номеру" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         {views.length > 0 && (
-          <select className="y-select" aria-label="Вид" value={view.id ?? ''} onChange={(e) => pickView(views.find((v) => v.id === e.target.value) ?? defaultView(o))}>
+          <select className="y-select" aria-label="Вид" value={view.id ?? ''} onChange={(e) => pickView(views.find((v) => v.id === e.target.value) ?? allView ?? defaultView(o))}>
             {!views.some((v) => v.id === null) && <option value="">Все записи</option>}
             {views.map((v) => <option key={v.id} value={v.id ?? ''}>{v.title}{v.shared ? '' : ' · мой'}</option>)}
           </select>
@@ -300,15 +354,8 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
           title={`Колонки: ${o.title}`}
           items={colItems}
           selected={selectedCols}
-          onSave={(ids) => {
-            const hasId = ids.includes(ID_COL);
-            if (hasId !== showId) setShowId(hasId);
-            patchView({ columns: ids.filter((x) => x !== ID_COL) });
-          }}
-          onReset={() => {
-            if (showId) setShowId(false);
-            patchView({ columns: defaultView(o).columns });
-          }}
+          onSave={saveCols}
+          onReset={(!ownView && app.settings.columns?.[colsKey(view)]) || showId ? resetCols : undefined}
           onClose={() => setPanel(null)}
         />
       )}

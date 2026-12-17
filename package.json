@@ -1,6 +1,6 @@
 {
   "name": "yadro-ui-template-main",
-  "version": "2.3.8",
+  "version": "2.3.9",
   "private": true,
   "description": "Чистая оболочка интерфейса «Ядра»: «Меню | Чаты», разделы установленных приложений, списки и карточки записей",
   "type": "module",
