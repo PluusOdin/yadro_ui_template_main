@@ -8,6 +8,7 @@ import { onShellLocation, shell, shellLocation } from './bridge.ts';
 import { AppProvider, type AppMenu, type Settings } from './state.tsx';
 import './styles/base.css';
 import './styles/proto.css';
+import './manual.ts';
 
 /** Адрес приходит вслед за сессией; на всякий случай не ждём дольше секунды. */
 const located = () => new Promise<void>((resolve) => {

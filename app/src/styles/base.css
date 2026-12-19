@@ -248,3 +248,8 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 /* «Чаты»: шапки нет и на телефоне — назад из чата ведёт стрелка в чате; список без чата — на весь экран. */
 .top.nochrome { display: none !important; }
 @media (max-width: 760px) { .screen.chview { height: 100dvh; } }
+
+dialog.manual-run { padding: 0; border: 0; background: transparent; color: inherit; max-width: 94vw; }
+dialog.manual-run::backdrop { background: rgb(0 0 0 / 48%); }
+.manual-run .y-dialog { width: min(440px, 94vw); overflow-wrap: anywhere; }
+.manual-run ol { max-height: 36vh; overflow: auto; padding-left: 2em; }
