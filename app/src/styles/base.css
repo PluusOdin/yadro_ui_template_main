@@ -206,7 +206,7 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .screen.fill > iframe { height: 100% !important; border: 0 !important; border-radius: 0; }
 
 /* Сообщения */
-.toasts { position: fixed; left: 50%; top: calc(72px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 60; align-items: center; pointer-events: none; }
+.toasts { position: fixed; left: 50%; top: calc(72px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 2147483647; align-items: center; pointer-events: none; }
 .toast { background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; max-width: min(520px, 90vw); display: flex; align-items: center; gap: 12px; pointer-events: auto; }
 .toast.bad { background: var(--danger); color: #fff; }
 .toast .tact { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
@@ -248,3 +248,8 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 /* «Чаты»: шапки нет и на телефоне — назад из чата ведёт стрелка в чате; список без чата — на весь экран. */
 .top.nochrome { display: none !important; }
 @media (max-width: 760px) { .screen.chview { height: 100dvh; } }
+
+dialog.manual-run { padding: 0; border: 0; background: transparent; color: inherit; max-width: 94vw; }
+dialog.manual-run::backdrop { background: rgb(0 0 0 / 48%); }
+.manual-run .y-dialog { width: min(440px, 94vw); overflow-wrap: anywhere; }
+.manual-run ol { max-height: 36vh; overflow: auto; padding-left: 2em; }
