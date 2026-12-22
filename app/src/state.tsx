@@ -136,7 +136,8 @@ export interface AppInit {
   apps: AppMenu[] | null;
 }
 
-export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; children: ReactNode }) {
+export function AppProvider({ me: initialMe, init, children }: { me: Me; init?: AppInit; children: ReactNode }) {
+  const [me, setMe] = useState(initialMe);
   useMemo(() => { setCompanyZone(me.system?.timezone); }, [me.system?.timezone]);
   const systemName = me.system?.name?.trim() || 'Ядро';
   const [model, setModel] = useState<ModelM | null>(init?.model ?? null);
@@ -197,6 +198,19 @@ export function AppProvider({ me, init, children }: { me: Me; init?: AppInit; ch
     document.addEventListener('visibilitychange', vis);
     return () => { document.removeEventListener('visibilitychange', vis); };
   }, [init, loadModel, loadApps, fail]);
+
+  useEffect(() => {
+    let seq = 0;
+    const refresh = () => {
+      const current = ++seq;
+      void Promise.all([call<Me>('GET', '/me'), call<ModelM>('GET', '/model'), loadApps()])
+        .then(([profile, next]) => {
+          if (current === seq) { setMe(profile); setModel(next); }
+        }, fail);
+    };
+    window.addEventListener('yadro:ops-changed', refresh);
+    return () => { seq++; window.removeEventListener('yadro:ops-changed', refresh); };
+  }, [loadApps, fail]);
 
   const saveSettings = useCallback((patch: Partial<Settings>) => {
     const next = { ...current.current, ...patch };
