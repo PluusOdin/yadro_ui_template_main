@@ -77,27 +77,35 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
   const recRef = useRef<Rec | null>(null);
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  const load = useCallback(async () => {
+  const loadSeq = useRef(0);
+  const { fail } = app;
+  /** quiet — перечитать открытую карточку: сбой связи её не закрывает (в ней черновик). */
+  const load = useCallback(async (quiet = false) => {
     if (!id) return;
+    const seq = ++loadSeq.current;
     try {
       const r = await call<Rec>('GET', `/records/${id}`);
-      if (current.current !== id) return;
+      if (current.current !== id || seq !== loadSeq.current) return;
       // После конфликта — какие из моих правок другой уже поменял: показать его значение у поля (Ин-07).
       const prev = recRef.current;
       if (prev && prev.id === r.id && prev.version !== r.version) {
         const t: Record<string, unknown> = {};
         for (const k of Object.keys(draftRef.current)) if (JSON.stringify(prev.values[k]) !== JSON.stringify(r.values[k])) t[k] = r.values[k];
-        setTheirs(t);
+        // Отмеченное раньше остаётся отмеченным, пока правка не сохранена: значение — последнее.
+        setTheirs((cur) => ({ ...Object.fromEntries(Object.keys(cur).filter((k) => k in draftRef.current && k in r.values).map((k) => [k, r.values[k]])), ...t }));
       }
       recRef.current = r;
       setRec(r);
       setRefs((cur) => ({ ...cur, ...r.refs }));
       setConflict(false);
+      setGone(null);
     } catch (e) {
-      if (current.current !== id) return;
-      setGone(e instanceof ApiError && (e.status === 404 || e.status === 403) ? 'Записи нет или она вам не видна' : errorText(e));
+      if (current.current !== id || seq !== loadSeq.current) return;
+      const unseen = e instanceof ApiError && (e.status === 404 || e.status === 403);
+      if (quiet && !unseen && recRef.current) { fail(e); return; }
+      setGone(unseen ? 'Записи нет или она вам не видна' : errorText(e));
     }
-  }, [id]);
+  }, [id, fail]);
 
   useEffect(() => {
     setRec(null); recRef.current = null; setDraft({}); setTheirs({}); setProblems([]); setGone(null);
@@ -110,8 +118,22 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
       }
       setDraft(d);
     } else void load();
-    call<{ items: Button[] }>('GET', `/robots/buttons?object=${encodeURIComponent(o.key)}`).then((r) => setButtons(r.items), () => setButtons([]));
   }, [id, o.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let cancelled = false;
+    call<{ items: Button[] }>('GET', `/robots/buttons?object=${encodeURIComponent(o.key)}`)
+      .then((r) => { if (!cancelled) setButtons(r.items); }, (e) => { if (!cancelled && e instanceof ApiError) setButtons([]); });
+    return () => { cancelled = true; };
+  }, [id, o.key, app.refreshed]);
+
+  // Права или модель перечитаны: значения и доступ записи — тоже; черновик остаётся.
+  const seen = useRef(app.refreshed);
+  useEffect(() => {
+    if (seen.current === app.refreshed) return;
+    seen.current = app.refreshed;
+    void load(true);
+  }, [app.refreshed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Esc закрывает карточку.
   useEffect(() => {
@@ -122,15 +144,27 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
 
   const fields = useMemo(() => liveFields(o).filter((f) => {
     if (isNew) return o.access.createFields.includes(f.id) && f.type !== 'autonumber' && !f.maintainedBy;
-    return rec ? !rec.hidden.includes(f.id) : false;
+    // Поле открыли, а запись прочитана раньше: значения в ней нет. Пустой ввод вместо него затёр бы настоящее значение.
+    return rec ? f.id in rec.values && !rec.hidden.includes(f.id) : false;
   }), [o, rec, isNew]);
   const dirty = Object.keys(draft).length > 0;
   const value = (f: FieldM) => (f.id in draft ? draft[f.id] : isNew ? f.defaultValue ?? null : rec?.values[f.id]);
   const readOnly = (f: FieldM) => !isNew && (!rec?.access.update || rec.access.readOnly.includes(f.id) || f.type === 'autonumber' || !!f.maintainedBy || rec.trash);
+  // Права сузили при открытой карточке: эти правки ядро уже не примет.
+  const lost = Object.keys(draft).filter((k) => (isNew
+    ? !fields.some((f) => f.id === k)
+    : !!rec && !rec.trash && (!rec.access.update || rec.access.readOnly.includes(k) || !(k in rec.values))));
+  const dropLost = () => {
+    const rest = <T,>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).filter(([k]) => !lost.includes(k)));
+    setDraft(rest);
+    setTheirs(rest);
+    setProblems((p) => p.filter((x) => !lost.includes(x.field)));
+  };
   const setValue = (f: FieldM, v: unknown) => {
     setDraft((d) => ({ ...d, [f.id]: v }));
     setProblems((p) => p.filter((x) => x.field !== f.id));
-    setTheirs((t) => { if (!(f.id in t)) return t; const n = { ...t }; delete n[f.id]; return n; });
+    // Отметка о чужой правке (theirs) остаётся до сохранения или отмены: запись перечитывается и сама, без «Перечитать», —
+    // сотрудник, который в это время печатает, должен её увидеть.
   };
 
   const handle = (e: unknown) => {
@@ -145,7 +179,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
   const save = async () => {
     setBusy(true);
     try {
-      const values = Object.fromEntries(Object.entries(draft).filter(([k]) => o.fields.some((f) => f.id === k && f.type !== 'file')));
+      const values = Object.fromEntries(Object.entries(draft).filter(([k]) => !lost.includes(k) && o.fields.some((f) => f.id === k && f.type !== 'file')));
       if (isNew) {
         const r = await call<{ id: string }>('POST', `/objects/${o.key}/records`, { body: { values } });
         onChanged();
@@ -164,6 +198,8 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
       // Набранное во время сохранения не теряется: убираются только отправленные и с тех пор не тронутые правки.
       setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k, v]) => !(k in values) || JSON.stringify(v) !== JSON.stringify(values[k]))));
       setTheirs({});
+      // Отправленное — своё: перечитанная запись не должна отметить его как чужую правку, если поле за это время допечатали.
+      if (recRef.current?.id === rec.id) recRef.current = { ...recRef.current, values: { ...recRef.current.values, ...values } };
       setProblems([]);
       onChanged();
       // «Сохранено» — когда карточка уже показывает сохранённую версию.
@@ -217,6 +253,12 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
           </div>
         )}
         {rec && Object.keys(theirs).length > 0 && <div className="note warn" role="status">Запись изменил <Who id={rec.updatedBy} />: поля, которые он поменял поверх ваших правок, отмечены.</div>}
+        {lost.length > 0 && (
+          <div className="note warn" role="alert">
+            <span>Прав на эти поля нет, правки в них не сохранятся: {lost.map((k) => o.fields.find((f) => f.id === k)?.title ?? 'скрытое поле').join(', ')}.</span>
+            <button className="btn" onClick={dropLost}>Убрать эти правки</button>
+          </div>
+        )}
         {rec?.trash && <div className="note warn">Запись в корзине. <button className="btn" onClick={() => void restore()}>Вернуть</button></div>}
         <div className="form">
           {fields.map((f) => {
@@ -275,8 +317,8 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
         <div className="db">{body}</div>
         {tab === 'fields' && !gone && (isNew || rec) && (
           <div className="df">
-            {(isNew || (rec?.access.update && !rec.trash)) && <button className="btn pri" disabled={busy || (!dirty && !isNew)} onClick={() => void save()}><Save />{isNew ? 'Создать' : 'Сохранить'}</button>}
-            {dirty && !isNew && <button className="btn ghost" onClick={() => { setDraft({}); setProblems([]); }}>Отменить правки</button>}
+            {(isNew || (rec?.access.update && !rec.trash)) && <button className="btn pri" disabled={busy || (!isNew && Object.keys(draft).every((k) => lost.includes(k)))} onClick={() => void save()}><Save />{isNew ? 'Создать' : 'Сохранить'}</button>}
+            {dirty && !isNew && <button className="btn ghost" onClick={() => { setDraft({}); setTheirs({}); setProblems([]); }}>Отменить правки</button>}
             <span className="sp" />
             {rec?.access.delete && !rec.trash && <button className="btn danger" onClick={() => void toTrash()}><Trash2 />В корзину</button>}
           </div>
@@ -348,14 +390,15 @@ function Related({ rec, o }: { rec: Rec; o: ObjectM }) {
 }
 
 function RelatedSection({ rec, other, f }: { rec: Rec; other: ObjectM; f: FieldM }) {
+  const { refreshed } = useApp();
   const [data, setData] = useState<ListOut | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const cap = other.captionField ? other.fields.find((x) => x.id === other.captionField) : undefined;
   const cols = [...(cap ? [cap] : []), ...liveFields(other).filter((x) => x.id !== cap?.id && x.id !== f.id && x.type !== 'richtext' && x.type !== 'file').slice(0, 2)];
   useEffect(() => {
     call<ListOut>('POST', `/objects/${other.key}/records/query`, { body: { where: [{ field: f.id, op: 'eq', value: rec.id }], limit: 20, fields: cols.map((x) => x.id) } })
-      .then(setData, (e) => setErr(errorText(e)));
-  }, [rec.id, rec.version]); // eslint-disable-line react-hooks/exhaustive-deps
+      .then((r) => { setData(r); setErr(null); }, (e) => setErr(errorText(e)));
+  }, [rec.id, rec.version, refreshed]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = () => navigate(`/o/${encodeURIComponent(other.key)}?rec=new&f.${encodeURIComponent(f.id)}=${rec.id}`);
   return (
     <section className="sec">
