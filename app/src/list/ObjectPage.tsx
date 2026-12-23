@@ -72,7 +72,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   const filterBtn = useRef<HTMLButtonElement>(null);
   const reqSeq = useRef(0);
   /** Запрос, на который ещё нет ответа, и отложенный запрос (ввод в поиске, новый вид). */
-  const inflight = useRef<LoadArgs | null>(null);
+  const inflight = useRef<{ args: LoadArgs; sort: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Сортировка показанного списка: курсоры страниц — по ней. */
   const usedSort = useRef('');
@@ -126,17 +126,17 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   const latest = useRef({ o, fieldsWanted });
   latest.current = { o, fieldsWanted };
   const sortNow = () => view?.sort.filter((s) => s.field.startsWith('$') || latest.current.o?.fields.some((f) => f.id === s.field && !f.deleted)) ?? [];
-  /** keep — перечитать то же самое: выбор строк, которые остались, и число записей сохраняются. */
+  /** keep — перечитать то же самое: выбор строк, которые остались, сохраняется. */
   const load = useCallback(async (...args: LoadArgs) => {
     const [pageIdx, cursor, append = false, limit, keep = false] = args;
     const { o, fieldsWanted } = latest.current;
     if (!o || !view) return;
     const seq = ++reqSeq.current;
-    inflight.current = args;
+    const sort = sortNow();
+    const sortKey = JSON.stringify(sort);
+    inflight.current = { args, sort: sortKey };
     setLoading(true);
     try {
-      const sort = sortNow();
-      usedSort.current = JSON.stringify(sort);
       const body = {
         where: [...view.where, ...temp], sort,
         limit: limit ?? (view.kind === 'kanban' ? 200 : PAGE_SIZE), ...(cursor ? { after: cursor } : {}), ...(trash ? { trash: true } : {}),
@@ -154,14 +154,17 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
         setRefs(r.refs);
         setSelected((cur) => (keep ? new Set(r.items.filter((x) => cur.has(x.id)).map((x) => x.id)) : new Set()));
       }
+      usedSort.current = sortKey;
       setNext(r.next);
       setPage(pageIdx);
       if (pageIdx === 0 && !append) {
         setCursors(r.next ? [null, r.next] : [null]);
         // Число записей — по запросу (Д-57, как в ядре): полный подсчёт на каждый ввод в поиске нагружал бы базу.
-        setCount((cur) => (r.next ? (keep ? cur : null) : r.items.length));
+        setCount(r.next ? null : r.items.length);
       } else if (!append && r.next) {
         setCursors((cur) => { const n = cur.slice(0, pageIdx + 1); n[pageIdx + 1] = r.next; return n; });
+        // Права другие — и записей может быть другое число.
+        if (keep) setCount(null);
       } else if (!append) setCount(pageIdx * PAGE_SIZE + r.items.length);
     } catch (e) {
       if (seq === reqSeq.current) fail(e);
@@ -188,11 +191,13 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   useEffect(() => {
     if (seen.current === app.refreshed) return;
     seen.current = app.refreshed;
-    // Запрос ещё не ушёл — уйдёт уже с новой моделью; ушёл — повторить его же, а не прежнюю страницу.
+    // Запрос ещё не ушёл — уйдёт уже с новой моделью.
     if (timer.current !== null) return;
-    if (inflight.current) void load(...inflight.current);
-    // Поле сортировки скрыли или открыли — прежние курсоры не подходят.
-    else if (JSON.stringify(sortNow()) !== usedSort.current) void load(0, null, false, undefined, true);
+    const w = inflight.current;
+    // Поле сортировки скрыли или открыли — прежние курсоры не подходят: с начала.
+    if (JSON.stringify(sortNow()) !== (w?.sort ?? usedSort.current)) void load(0, null, false, w && !w.args[1] ? w.args[3] : undefined, true);
+    // Запрос ушёл — повторить его же, а не прежнюю страницу. Дозагрузка доски — перечитать показанное: права новые у всех.
+    else if (w && !w.args[2]) void load(...w.args);
     else reload(true);
   }, [app.refreshed]); // eslint-disable-line react-hooks/exhaustive-deps
 

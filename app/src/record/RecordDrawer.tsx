@@ -151,11 +151,20 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
   const value = (f: FieldM) => (f.id in draft ? draft[f.id] : isNew ? f.defaultValue ?? null : rec?.values[f.id]);
   const readOnly = (f: FieldM) => !isNew && (!rec?.access.update || rec.access.readOnly.includes(f.id) || f.type === 'autonumber' || !!f.maintainedBy || rec.trash);
   // Права сузили при открытой карточке: эти правки ядро уже не примет.
-  const lost = !!rec && !rec.trash && Object.keys(draft).some((k) => !rec.access.update || rec.access.readOnly.includes(k) || !(k in rec.values));
+  const lost = Object.keys(draft).filter((k) => (isNew
+    ? !fields.some((f) => f.id === k)
+    : !!rec && !rec.trash && (!rec.access.update || rec.access.readOnly.includes(k) || !(k in rec.values))));
+  const dropLost = () => {
+    const rest = <T,>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).filter(([k]) => !lost.includes(k)));
+    setDraft(rest);
+    setTheirs(rest);
+    setProblems((p) => p.filter((x) => !lost.includes(x.field)));
+  };
   const setValue = (f: FieldM, v: unknown) => {
     setDraft((d) => ({ ...d, [f.id]: v }));
     setProblems((p) => p.filter((x) => x.field !== f.id));
-    setTheirs((t) => { if (!(f.id in t)) return t; const n = { ...t }; delete n[f.id]; return n; });
+    // Отметка о чужой правке (theirs) остаётся до сохранения или отмены: запись перечитывается и сама, без «Перечитать», —
+    // сотрудник, который в это время печатает, должен её увидеть.
   };
 
   const handle = (e: unknown) => {
@@ -242,7 +251,12 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
           </div>
         )}
         {rec && Object.keys(theirs).length > 0 && <div className="note warn" role="status">Запись изменил <Who id={rec.updatedBy} />: поля, которые он поменял поверх ваших правок, отмечены.</div>}
-        {lost && <div className="note warn" role="alert">Ваши права изменились: сохранить эти правки нельзя. Скопируйте нужное и нажмите «Отменить правки».</div>}
+        {lost.length > 0 && (
+          <div className="note warn" role="alert">
+            <span>Прав на эти поля нет, правки в них не сохранятся: {lost.map((k) => o.fields.find((f) => f.id === k)?.title ?? 'скрытое поле').join(', ')}.</span>
+            <button className="btn" onClick={dropLost}>Убрать эти правки</button>
+          </div>
+        )}
         {rec?.trash && <div className="note warn">Запись в корзине. <button className="btn" onClick={() => void restore()}>Вернуть</button></div>}
         <div className="form">
           {fields.map((f) => {
@@ -302,7 +316,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
         {tab === 'fields' && !gone && (isNew || rec) && (
           <div className="df">
             {(isNew || (rec?.access.update && !rec.trash)) && <button className="btn pri" disabled={busy || (!dirty && !isNew)} onClick={() => void save()}><Save />{isNew ? 'Создать' : 'Сохранить'}</button>}
-            {dirty && !isNew && <button className="btn ghost" onClick={() => { setDraft({}); setProblems([]); }}>Отменить правки</button>}
+            {dirty && !isNew && <button className="btn ghost" onClick={() => { setDraft({}); setTheirs({}); setProblems([]); }}>Отменить правки</button>}
             <span className="sp" />
             {rec?.access.delete && !rec.trash && <button className="btn danger" onClick={() => void toTrash()}><Trash2 />В корзину</button>}
           </div>

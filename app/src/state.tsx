@@ -156,6 +156,8 @@ export function AppProvider({ me: initialMe, init, children }: { me: Me; init?: 
   /** Номер последнего чтения прав; права изменились, а прочитать их ещё не вышло. */
   const turn = useRef(0);
   const stale = useRef(false);
+  /** Растёт с каждым списком приложений из refresh: поздний ответ стартового чтения его не заменит. */
+  const appsTurn = useRef(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asks, setAsks] = useState<AskState[]>([]);
   const seq = useRef(0);
@@ -173,10 +175,11 @@ export function AppProvider({ me: initialMe, init, children }: { me: Me; init?: 
 
   const loadModel = useCallback(async () => { setModel(await call<ModelM>('GET', '/model')); }, []);
   const loadApps = useCallback(async () => {
+    const my = appsTurn.current;
     for (let i = 0; ; i++) {
       try {
         const r = await call<{ items: AppMenu[] }>('GET', '/apps');
-        setApps(r.items);
+        if (my === appsTurn.current) setApps(r.items);
         break;
       } catch {
         if (appsOnce.current || i >= 2) break;
@@ -198,20 +201,23 @@ export function AppProvider({ me: initialMe, init, children }: { me: Me; init?: 
     } else if (init.apps == null) void loadApps();
   }, [init, loadModel, loadApps, fail]);
 
-  // Права, модель и приложения — вместе и целиком: ответ прежнего чтения новый не заменит. refreshed растёт в той же
+  // Права и модель — вместе: ответ прежнего чтения новый не заменит. Сбой одного списка приложений их не задерживает. refreshed растёт в той же
   // отрисовке, что и модель: открытые список и карточка перечитываются на месте (страница, выбор и черновик — прежние).
   const refresh = useCallback(async () => {
     const my = ++turn.current;
     const [profile, next, list] = await Promise.all([
-      call<Me>('GET', '/me'), call<ModelM>('GET', '/model'), call<{ items: AppMenu[] }>('GET', '/apps'),
+      call<Me>('GET', '/me'), call<ModelM>('GET', '/model'), call<{ items: AppMenu[] }>('GET', '/apps').catch(() => null),
     ]);
     if (my !== turn.current) return;
-    stale.current = false;
-    appsOnce.current = true;
     setMe(profile);
     setModel(next);
-    setApps(list.items);
-    setAppsLoaded(true);
+    if (list) {
+      stale.current = false;
+      appsOnce.current = true;
+      appsTurn.current++;
+      setApps(list.items);
+      setAppsLoaded(true);
+    }
     setRefreshed((n) => n + 1);
   }, []);
 

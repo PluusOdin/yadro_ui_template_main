@@ -467,15 +467,27 @@ for (const w of WIDTHS) {
         const v = await stored();
         assert.deepEqual([v.title, v.my_secret], [`${title} — правка`, 'А-1']);
 
+        // Коллега изменил то же поле, пока сотрудник печатает: отметка держится и при дальнейшем вводе, до отмены.
+        const colleague = card.getByText('Другой уже изменил это поле на: От коллеги');
+        await card.getByLabel('Название').fill('Моя прав');
+        const p = await stand.db.call('PATCH', `/records/${deal}`, { cookie: stand.admin, body: { values: { title: 'От коллеги' } } });
+        assert.equal(p.status, 200, p.text);
+        await backToTab(page);
+        await colleague.waitFor();
+        await card.getByLabel('Название').fill('Моя правка');
+        assert.equal(await colleague.count(), 1, 'чужая правка не пропадает из виду');
+        await card.getByRole('button', { name: 'Отменить правки' }).click();
+        await colleague.waitFor({ state: 'detached' });
+
         // Право менять отозвали: кнопки нет, о несохранённом сказано.
         await card.getByLabel('Название').fill('Не сохранится');
         await change({ op: 'setObjectRule', role, object: 'deal', rule: { read: 'all', create: 'none', update: 'none', delete: 'none' } });
         await backToTab(page);
-        await card.getByText('Ваши права изменились').waitFor();
+        await card.getByText('правки в них не сохранятся: Название').waitFor();
         assert.equal(await card.getByRole('button', { name: 'Сохранить' }).count(), 0);
-        await card.getByRole('button', { name: 'Отменить правки' }).click();
-        await card.getByText('Ваши права изменились').waitFor({ state: 'detached' });
-        assert.equal((await stored()).title, `${title} — правка`);
+        await card.getByRole('button', { name: 'Убрать эти правки' }).click();
+        await card.getByText('правки в них не сохранятся').waitFor({ state: 'detached' });
+        assert.equal((await stored()).title, 'От коллеги');
       } finally {
         await ctx.close();
         await change({ op: 'setObjectRule', role, object: 'deal', rule: null });
@@ -485,6 +497,9 @@ for (const w of WIDTHS) {
     });
 
     test('права или модель изменились при открытом списке: страница и выбор прежние, действия новые; сбой чтения повторяется', async (t) => {
+      // Старше остальных — на второй странице: новое название покажет, что таблица перечитана.
+      const beacon = await stand.db.create('deal', { title: `Маяк ${w.width}`, stage: 'new', responsible: stand.db.e.ivanov as string });
+      const rename = async (title: string) => { const r = await stand.db.call('PATCH', `/records/${beacon}`, { cookie: stand.admin, body: { values: { title } } }); assert.equal(r.status, 200, r.text); };
       const ops = Array.from({ length: 120 }, (_, i) => ({ op: 'create', object: 'deal', values: { title: `Список ${w.width}-${i}`, stage: 'new', responsible: stand.db.e.ivanov } }));
       const b = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops } });
       assert.equal(b.status, 200, b.text);
@@ -498,15 +513,14 @@ for (const w of WIDTHS) {
         await shell.getByRole('button', { name: 'Вперёд' }).click();
         await shell.getByText(/^Стр\. 2/).waitFor();
         await shell.locator('table.y-table tbody input[type=checkbox]').first().check();
-        const same = async (what: string) => {
+        const same = async (what: string, title: string) => {
+          await shell.getByText(title, { exact: true }).waitFor();
           await shell.getByText('Выбрано: 1').waitFor();
           assert.equal(await shell.getByText(/^Стр\. 2/).count(), 1, `${what}: страница прежняя`);
         };
-        const reread = () => page.waitForResponse((r) => r.url().includes('/objects/deal/records/query'));
-
-        const [first] = await Promise.all([reread(), backToTab(page)]);
-        await first.finished();
-        await same('возврат на вкладку');
+        await rename(`Маяк ${w.width} А`);
+        await backToTab(page);
+        await same('возврат на вкладку', `Маяк ${w.width} А`);
 
         if (!(await coreTellsAccess())) { t.diagnostic('ядро не сообщает об изменении прав (нужно 0.44.0): только возврат на вкладку'); return; }
         await checked;
@@ -516,16 +530,43 @@ for (const w of WIDTHS) {
         let failed = 0;
         await page.route('**/api/v1/model', (r) => (failed++ ? r.continue() : r.abort()));
         was = await patchRule(stand, stand.admin, 'Менеджеры', 'deal', { create: 'none' });
-        const again = reread();
+        await rename(`Маяк ${w.width} Б`);
         await page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
-        await (await again).finished();
         await create.waitFor({ state: 'detached' });
         assert.ok(failed >= 2, 'сорванное чтение повторено');
-        await same('смена прав');
+        await same('смена прав', `Маяк ${w.width} Б`);
       } finally {
         await ctx.close();
         if (was) await patchRule(stand, stand.admin, 'Менеджеры', 'deal', was);
-        const d = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops: ids.map((id) => ({ op: 'delete', id })) } });
+        const d = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops: [...ids, beacon].map((id) => ({ op: 'delete', id })) } });
+        assert.equal(d.status, 200, d.text);
+      }
+    });
+
+    test('закрыли поле сортировки на второй странице: список — с начала, без ошибки курсора', async () => {
+      const roles = await stand.db.call('GET', '/roles', { cookie: stand.admin });
+      const role = (roles.json as { id: string; title: string }[]).find((r) => r.title === 'Сотрудники')?.id;
+      const ops = Array.from({ length: 120 }, (_, i) => ({ op: 'create', object: 'deal', values: { title: `Порядок ${w.width}-${i}`, stage: 'new', responsible: stand.db.e.kuznetsov, my_secret: `С-${i}` } }));
+      const b = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops } });
+      assert.equal(b.status, 200, b.text);
+      const own = await stand.db.login('kuznetsov');
+      const v = await stand.db.call('POST', '/objects/deal/views', { cookie: own, body: { title: 'По секрету', kind: 'table', columns: ['title', 'my_secret'], sort: [{ field: 'my_secret', dir: 'asc' }], where: [], groupBy: null, widths: {}, shared: false } });
+      assert.ok(v.status < 300, v.text);
+      const { ctx, page } = await context(w.width, w.height);
+      try {
+        const shell = await enter(page, 'kuznetsov', `/o/deal?view=${v.json.id}`);
+        await shell.getByRole('button', { name: 'Вперёд' }).click();
+        await shell.getByText(/^Стр\. 2/).waitFor();
+        await change({ op: 'setFieldRule', role, object: 'deal', field: 'my_secret', access: 'hidden' });
+        const [r] = await Promise.all([page.waitForResponse((x) => x.url().includes('/objects/deal/records/query')), backToTab(page)]);
+        assert.equal(r.status(), 200, await r.text());
+        await shell.getByText(/^Стр\. 1/).waitFor();
+        assert.equal(await shell.locator('.toast.bad').count(), 0);
+      } finally {
+        await ctx.close();
+        await change({ op: 'setFieldRule', role, object: 'deal', field: 'my_secret', access: null });
+        await stand.db.call('DELETE', `/views/${v.json.id}`, { cookie: own });
+        const d = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops: (b.json.results as { id: string }[]).map((x) => ({ op: 'delete', id: x.id })) } });
         assert.equal(d.status, 200, d.text);
       }
     });
