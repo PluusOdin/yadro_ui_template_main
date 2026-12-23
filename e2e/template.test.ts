@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { chromium, type Browser, type BrowserContext, type FrameLocator, type Page } from 'playwright';
-import { startTemplateStand } from './stand.ts';
+import { patchRule, startTemplateStand } from './stand.ts';
 
 const SHOTS = join(import.meta.dirname, '..', 'test-results');
 const WIDTHS = [{ name: 'ПК', width: 1280, height: 860, phone: false }, { name: 'телефон', width: 390, height: 844, phone: true }] as const;
@@ -115,6 +115,22 @@ async function allRecords(shell: FrameLocator): Promise<void> {
   await pick.click();
   await shell.getByRole('option', { name: 'Все записи', exact: true }).click();
 }
+
+/** Правка модели или прав администратором — «в это время» у сотрудника открыт экран. */
+async function change(...ops: Record<string, unknown>[]): Promise<void> {
+  const r = await stand.db.call('POST', '/model/changes', { cookie: stand.admin, body: { ops } });
+  assert.ok(r.status < 300, r.text);
+}
+
+/** Сотрудник вернулся на вкладку: шаблон перечитывает права и модель (так — на любом ядре). Ждёт сами запросы. */
+async function backToTab(page: Page): Promise<void> {
+  const read = ['/me', '/model', '/apps'].map((p) => page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v1${p}`));
+  for (const f of page.frames()) if (new URL(f.url()).pathname.startsWith('/apps/main/ui/')) await f.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  await Promise.all(read);
+}
+
+/** Сообщает ли ядро шаблону об изменении прав (watchAccess, ядро 0.44.0). */
+const coreTellsAccess = async () => (await (await fetch(`${stand.origin}/core/yadro.js`)).text()).includes('watchAccess');
 
 const shot = (page: Page, name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
 const path = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash;
@@ -420,6 +436,95 @@ for (const w of WIDTHS) {
         // Прежнее название — другим тестам; новые сделки — в корзину.
         const r = await stand.db.call('PATCH', `/records/${stand.deals.rollout}`, { cookie: stand.admin, body: { values: { title: 'Внедрение CRM' } } });
         assert.equal(r.status, 200, r.text);
+        const d = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops: ids.map((id) => ({ op: 'delete', id })) } });
+        assert.equal(d.status, 200, d.text);
+      }
+    });
+
+    test('права изменились при открытой карточке: черновик цел, открытое поле — со значением, отозванное не сохранить', async () => {
+      // Кузнецов — без флажков: скрытого поля для него нет ни в модели, ни в записи (Иванов видит модель целиком).
+      const roles = await stand.db.call('GET', '/roles', { cookie: stand.admin });
+      const role = (roles.json as { id: string; title: string }[]).find((r) => r.title === 'Сотрудники')?.id;
+      const secret = (access: string | null) => change({ op: 'setFieldRule', role, object: 'deal', field: 'my_secret', access });
+      const title = `Сделка Кузнецова ${w.width}`;
+      const deal = await stand.db.create('deal', { title, stage: 'new', responsible: stand.db.e.kuznetsov as string, my_secret: 'А-1' });
+      const stored = async () => (await stand.db.call('GET', `/records/${deal}`, { cookie: stand.admin })).json.values as Record<string, unknown>;
+      await secret('hidden');
+      const { ctx, page } = await context(w.width, w.height);
+      try {
+        const shell = await enter(page, 'kuznetsov', `/o/deal?rec=${deal}`);
+        const card = shell.getByRole('dialog');
+        await card.getByLabel('Название').fill(`${title} — правка`);
+        assert.equal(await card.getByLabel('Секрет').count(), 0, 'скрытого поля нет');
+
+        await secret('write');
+        await backToTab(page);
+        await card.getByLabel('Секрет').waitFor();
+        assert.equal(await card.getByLabel('Секрет').inputValue(), 'А-1', 'открытое поле — со значением из базы, а не пустое');
+        assert.equal(await card.getByLabel('Название').inputValue(), `${title} — правка`, 'черновик цел');
+        await card.getByRole('button', { name: 'Сохранить' }).click();
+        await shell.getByText('Сохранено').waitFor();
+        const v = await stored();
+        assert.deepEqual([v.title, v.my_secret], [`${title} — правка`, 'А-1']);
+
+        // Право менять отозвали: кнопки нет, о несохранённом сказано.
+        await card.getByLabel('Название').fill('Не сохранится');
+        await change({ op: 'setObjectRule', role, object: 'deal', rule: { read: 'all', create: 'none', update: 'none', delete: 'none' } });
+        await backToTab(page);
+        await card.getByText('Ваши права изменились').waitFor();
+        assert.equal(await card.getByRole('button', { name: 'Сохранить' }).count(), 0);
+        await card.getByRole('button', { name: 'Отменить правки' }).click();
+        await card.getByText('Ваши права изменились').waitFor({ state: 'detached' });
+        assert.equal((await stored()).title, `${title} — правка`);
+      } finally {
+        await ctx.close();
+        await change({ op: 'setObjectRule', role, object: 'deal', rule: null });
+        await secret(null);
+        await stand.db.call('DELETE', `/records/${deal}`, { cookie: stand.admin });
+      }
+    });
+
+    test('права или модель изменились при открытом списке: страница и выбор прежние, действия новые; сбой чтения повторяется', async (t) => {
+      const ops = Array.from({ length: 120 }, (_, i) => ({ op: 'create', object: 'deal', values: { title: `Список ${w.width}-${i}`, stage: 'new', responsible: stand.db.e.ivanov } }));
+      const b = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops } });
+      assert.equal(b.status, 200, b.text);
+      const ids = (b.json.results as { id: string }[]).map((r) => r.id);
+      const { ctx, page } = await context(w.width, w.height);
+      let was: Awaited<ReturnType<typeof patchRule>> = null;
+      try {
+        const checked = page.waitForResponse((r) => r.url().includes('/ops/revisions'), { timeout: 5000 }).catch(() => null);
+        const shell = await enter(page, 'ivanov', '/o/deal');
+        await allRecords(shell);
+        await shell.getByRole('button', { name: 'Вперёд' }).click();
+        await shell.getByText(/^Стр\. 2/).waitFor();
+        await shell.locator('table.y-table tbody input[type=checkbox]').first().check();
+        const same = async (what: string) => {
+          await shell.getByText('Выбрано: 1').waitFor();
+          assert.equal(await shell.getByText(/^Стр\. 2/).count(), 1, `${what}: страница прежняя`);
+        };
+        const reread = () => page.waitForResponse((r) => r.url().includes('/objects/deal/records/query'));
+
+        const [first] = await Promise.all([reread(), backToTab(page)]);
+        await first.finished();
+        await same('возврат на вкладку');
+
+        if (!(await coreTellsAccess())) { t.diagnostic('ядро не сообщает об изменении прав (нужно 0.44.0): только возврат на вкладку'); return; }
+        await checked;
+        const create = shell.getByRole('button', { name: 'Новая запись' });
+        assert.equal(await create.count(), 1);
+        // Первое чтение модели срывается: ядро больше не напомнит, шаблон повторяет сам.
+        let failed = 0;
+        await page.route('**/api/v1/model', (r) => (failed++ ? r.continue() : r.abort()));
+        was = await patchRule(stand, stand.admin, 'Менеджеры', 'deal', { create: 'none' });
+        const again = reread();
+        await page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+        await (await again).finished();
+        await create.waitFor({ state: 'detached' });
+        assert.ok(failed >= 2, 'сорванное чтение повторено');
+        await same('смена прав');
+      } finally {
+        await ctx.close();
+        if (was) await patchRule(stand, stand.admin, 'Менеджеры', 'deal', was);
         const d = await stand.db.call('POST', '/batch', { cookie: stand.admin, body: { ops: ids.map((id) => ({ op: 'delete', id })) } });
         assert.equal(d.status, 200, d.text);
       }

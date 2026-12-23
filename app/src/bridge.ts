@@ -12,4 +12,11 @@ export const shell = connectShell({
 
 /** Адрес от страницы ядра: null — ещё не пришёл (рамка только загрузилась). */
 export const shellLocation = (): string | null => knownLocation;
+/**
+ * Права сотрудника могли измениться при открытом экране (06-ui-shell.md, ядро 0.44.0): библиотека вызывает fn без
+ * перекрытий и сама показывает предупреждение, если fn не справился. Возвращает отписку. На прежнем ядре события нет —
+ * права обновляются при возврате на вкладку. В типах @yadro/sdk 0.12 метода ещё нет.
+ */
+export const watchAccess = (fn: () => Promise<void>): (() => void) =>
+  (shell as { watchAccess?: (refresh: () => Promise<void>) => () => void }).watchAccess?.(fn) ?? (() => undefined);
 export function onShellLocation(fn: Fn<string>): () => void { locationListeners.add(fn); return () => { locationListeners.delete(fn); }; }

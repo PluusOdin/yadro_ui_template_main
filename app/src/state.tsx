@@ -3,7 +3,7 @@
 // настройки в ней выключены, вход в /config_core — признак me.config.
 import { X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { shell } from './bridge.ts';
+import { shell, watchAccess } from './bridge.ts';
 import { call, errorText, type Me } from './api/client.ts';
 import type { ModelM, ObjectM } from './api/model.ts';
 import { setCompanyZone, setZone } from './time.ts';
@@ -64,6 +64,8 @@ interface Ctx {
   /** Ввод строки: null — отказ. */
   prompt(a: Ask & { input: { label: string; value: string } }): Promise<string | null>;
   reloadModel(): Promise<void>;
+  /** Сколько раз права и модель перечитаны после открытия: сменилось — перечитать показанные записи на месте. */
+  refreshed: number;
 }
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -150,6 +152,10 @@ export function AppProvider({ me: initialMe, init, children }: { me: Me; init?: 
   const [apps, setApps] = useState<AppMenu[]>(init?.apps ?? []);
   const [appsLoaded, setAppsLoaded] = useState(init?.apps != null);
   const appsOnce = useRef(init?.apps != null);
+  const [refreshed, setRefreshed] = useState(0);
+  /** Номер последнего чтения прав; права изменились, а прочитать их ещё не вышло. */
+  const turn = useRef(0);
+  const stale = useRef(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asks, setAsks] = useState<AskState[]>([]);
   const seq = useRef(0);
@@ -190,27 +196,50 @@ export function AppProvider({ me: initialMe, init, children }: { me: Me; init?: 
       );
       void loadApps();
     } else if (init.apps == null) void loadApps();
-    const vis = () => {
-      if (document.visibilityState !== 'visible') return;
-      loadModel().catch(() => undefined);
-      void loadApps();
-    };
-    document.addEventListener('visibilitychange', vis);
-    return () => { document.removeEventListener('visibilitychange', vis); };
   }, [init, loadModel, loadApps, fail]);
 
+  // Права, модель и приложения — вместе и целиком: ответ прежнего чтения новый не заменит. refreshed растёт в той же
+  // отрисовке, что и модель: открытые список и карточка перечитываются на месте (страница, выбор и черновик — прежние).
+  const refresh = useCallback(async () => {
+    const my = ++turn.current;
+    const [profile, next, list] = await Promise.all([
+      call<Me>('GET', '/me'), call<ModelM>('GET', '/model'), call<{ items: AppMenu[] }>('GET', '/apps'),
+    ]);
+    if (my !== turn.current) return;
+    stale.current = false;
+    appsOnce.current = true;
+    setMe(profile);
+    setModel(next);
+    setApps(list.items);
+    setAppsLoaded(true);
+    setRefreshed((n) => n + 1);
+  }, []);
+
   useEffect(() => {
-    let seq = 0;
-    const refresh = () => {
-      const current = ++seq;
-      void Promise.all([call<Me>('GET', '/me'), call<ModelM>('GET', '/model'), loadApps()])
-        .then(([profile, next]) => {
-          if (current === seq) { setMe(profile); setModel(next); }
-        }, fail);
+    // Возврат на вкладку и связь после сбоя: не вышло — молча, до следующего раза.
+    const quiet = () => { refresh().catch(() => undefined); };
+    const vis = () => { if (document.visibilityState === 'visible') quiet(); };
+    const online = () => { if (stale.current) quiet(); };
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('online', online);
+    // Ядро сообщает об изменении прав один раз: сбой чтения повторяем сами, потом — предупреждение библиотеки моста.
+    const off = watchAccess(async () => {
+      stale.current = true;
+      let err: unknown = null;
+      for (const wait of [0, 2000, 8000]) {
+        if (wait) await new Promise((ok) => setTimeout(ok, wait));
+        if (!stale.current) return;
+        try { await refresh(); } catch (e) { err = e; }
+        if (!stale.current) return;
+      }
+      throw err ?? new Error('Права не обновились');
+    });
+    return () => {
+      off();
+      document.removeEventListener('visibilitychange', vis);
+      window.removeEventListener('online', online);
     };
-    window.addEventListener('yadro:ops-changed', refresh);
-    return () => { seq++; window.removeEventListener('yadro:ops-changed', refresh); };
-  }, [loadApps, fail]);
+  }, [refresh]);
 
   const saveSettings = useCallback((patch: Partial<Settings>) => {
     const next = { ...current.current, ...patch };
@@ -224,10 +253,10 @@ export function AppProvider({ me: initialMe, init, children }: { me: Me; init?: 
   const value = useMemo<Ctx | null>(() => (model && settingsOk !== null ? {
     me, systemName, model,
     object: (key) => model.objects.find((o) => o.key === key && !o.deleted) ?? model.objects.find((o) => !o.deleted && o.ids?.some((x) => x.id === key)),
-    settings, saveSettings, apps, appsLoaded, toast, fail, reloadModel: loadModel,
+    settings, saveSettings, apps, appsLoaded, toast, fail, reloadModel: loadModel, refreshed,
     confirm: async (a) => (await ask(a)) === true,
     prompt: async (a) => { const v = await ask(a); return typeof v === 'string' ? v : null; },
-  } : null), [me, systemName, model, settings, saveSettings, apps, appsLoaded, toast, fail, loadModel, ask]);
+  } : null), [me, systemName, model, settings, saveSettings, apps, appsLoaded, toast, fail, loadModel, refreshed, ask]);
 
   if (!value) return <div className="center"><span className="y-spinner" role="status" aria-label="Загрузка" /><Toasts list={toasts} /></div>;
   return (

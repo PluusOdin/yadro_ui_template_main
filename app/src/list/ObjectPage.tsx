@@ -2,7 +2,7 @@
 // виды (общие и личные), таблица и канбан, поиск, сортировка, подгрузка курсором, корзина, выбор строк.
 import { ChevronLeft, ChevronRight, Filter, Kanban, MoreHorizontal, Play, Plus, RotateCcw, Save, Search, Table2, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { call, errorText, type ListOut, type RecordOut } from '../api/client.ts';
+import { ApiError, call, errorText, type ListOut, type RecordOut } from '../api/client.ts';
 import { liveFields, SORTABLE, type FieldM, type ObjectM } from '../api/model.ts';
 import { RecordDrawer } from '../record/RecordDrawer.tsx';
 import { Editor, Show, empty, type Refs } from '../record/values.tsx';
@@ -26,6 +26,7 @@ const PAGE_SIZE = 100;
  * это колонки «Всех записей», в списке видов его нет (как в ядре).
  */
 const SHARED_COLS = 'Колонки по умолчанию';
+type LoadArgs = [pageIdx: number, cursor: string | null, append?: boolean, limit?: number, keep?: boolean];
 interface ManualRobot { id: string; title: string; paused?: boolean }
 const TYPE_RU: Record<string, string> = {
   string: 'Строка', text: 'Текст', richtext: 'Текст', extkey: 'Внешний ключ', number: 'Число', money: 'Деньги',
@@ -70,6 +71,11 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
   const [panel, setPanel] = useState<'filter' | 'columns' | null>(null);
   const filterBtn = useRef<HTMLButtonElement>(null);
   const reqSeq = useRef(0);
+  /** Запрос, на который ещё нет ответа, и отложенный запрос (ввод в поиске, новый вид). */
+  const inflight = useRef<LoadArgs | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Сортировка показанного списка: курсоры страниц — по ней. */
+  const usedSort = useRef('');
   const { fail } = app;
 
   // Свои колонки (личные настройки шаблона) — у «Всех записей» и общих видов; свой вид хранит колонки сам.
@@ -88,10 +94,10 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     call<{ items: ManualRobot[] }>('GET', `/robots/buttons?object=${encodeURIComponent(o.key)}`)
       .then(
         (r) => { if (!cancelled) setRobots((r.items ?? []).filter((b) => !b.paused)); },
-        () => { if (!cancelled) setRobots([]); },
+        (e) => { if (!cancelled && e instanceof ApiError) setRobots([]); },
       );
     return () => { cancelled = true; };
-  }, [o?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [o?.key, app.refreshed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!o) return;
@@ -116,46 +122,79 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     return [...new Set([...view.columns, ...(o.captionField ? [o.captionField] : []), ...(view.groupBy ? [view.groupBy] : [])])].filter((k) => fieldOf(k));
   }, [o, view, fieldOf]);
 
-  const load = useCallback(async (pageIdx: number, cursor: string | null, append = false, limit?: number) => {
+  // Модель — нынешняя, но не причина начинать список сначала: её правка перечитывает его на месте (ниже).
+  const latest = useRef({ o, fieldsWanted });
+  latest.current = { o, fieldsWanted };
+  const sortNow = () => view?.sort.filter((s) => s.field.startsWith('$') || latest.current.o?.fields.some((f) => f.id === s.field && !f.deleted)) ?? [];
+  /** keep — перечитать то же самое: выбор строк, которые остались, и число записей сохраняются. */
+  const load = useCallback(async (...args: LoadArgs) => {
+    const [pageIdx, cursor, append = false, limit, keep = false] = args;
+    const { o, fieldsWanted } = latest.current;
     if (!o || !view) return;
     const seq = ++reqSeq.current;
+    inflight.current = args;
     setLoading(true);
     try {
+      const sort = sortNow();
+      usedSort.current = JSON.stringify(sort);
       const body = {
-        where: [...view.where, ...temp], sort: view.sort.filter((s) => s.field.startsWith('$') || fieldOf(s.field)),
+        where: [...view.where, ...temp], sort,
         limit: limit ?? (view.kind === 'kanban' ? 200 : PAGE_SIZE), ...(cursor ? { after: cursor } : {}), ...(trash ? { trash: true } : {}),
         ...(q.trim() ? { q: q.trim() } : {}), fields: fieldsWanted,
       };
       const r = await call<ListOut>('POST', `/objects/${encodeURIComponent(o.key)}/records/query`, { body });
       if (seq !== reqSeq.current) return;
+      // Записей стало меньше, и страницы больше нет — с начала.
+      if (keep && pageIdx > 0 && !r.items.length) { void load(0, null, false, undefined, true); return; }
       if (append) {
         setItems((prev) => [...prev, ...r.items]);
         setRefs((prev) => ({ ...prev, ...r.refs }));
       } else {
         setItems(r.items);
         setRefs(r.refs);
-        setSelected(new Set());
+        setSelected((cur) => (keep ? new Set(r.items.filter((x) => cur.has(x.id)).map((x) => x.id)) : new Set()));
       }
       setNext(r.next);
       setPage(pageIdx);
       if (pageIdx === 0 && !append) {
         setCursors(r.next ? [null, r.next] : [null]);
         // Число записей — по запросу (Д-57, как в ядре): полный подсчёт на каждый ввод в поиске нагружал бы базу.
-        setCount(r.next ? null : r.items.length);
+        setCount((cur) => (r.next ? (keep ? cur : null) : r.items.length));
       } else if (!append && r.next) {
         setCursors((cur) => { const n = cur.slice(0, pageIdx + 1); n[pageIdx + 1] = r.next; return n; });
       } else if (!append) setCount(pageIdx * PAGE_SIZE + r.items.length);
     } catch (e) {
       if (seq === reqSeq.current) fail(e);
     } finally {
-      if (seq === reqSeq.current) setLoading(false);
+      if (seq === reqSeq.current) { inflight.current = null; setLoading(false); }
     }
-  }, [o, view, temp, q, trash, fieldsWanted, fieldOf, fail]);
+  }, [o?.key, view, temp, q, trash, fail]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const t = setTimeout(() => void load(0, null), q ? 250 : 0);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => { timer.current = null; void load(0, null); }, q ? 250 : 0);
+    timer.current = t;
+    return () => { clearTimeout(t); timer.current = null; };
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Перечитать то, что на экране: таблицу — текущую страницу; доску — с начала и столько же карточек, сколько было
+  // (после «Показать ещё» на ней несколько порций: перечитать одну по курсору — потерять первые, 200 — дозагруженные).
+  // Предел запроса ядра — 500; больше — снова «Показать ещё».
+  const reload = (keep = false) => void (view?.kind === 'kanban'
+    ? load(0, null, false, Math.min(500, Math.max(200, items.length)), keep)
+    : load(page, cursors[page] ?? null, false, undefined, keep));
+
+  // Права или модель перечитаны (возврат на вкладку, событие ядра): строки и действия — новые, страница и выбор — прежние.
+  const seen = useRef(app.refreshed);
+  useEffect(() => {
+    if (seen.current === app.refreshed) return;
+    seen.current = app.refreshed;
+    // Запрос ещё не ушёл — уйдёт уже с новой моделью; ушёл — повторить его же, а не прежнюю страницу.
+    if (timer.current !== null) return;
+    if (inflight.current) void load(...inflight.current);
+    // Поле сортировки скрыли или открыли — прежние курсоры не подходят.
+    else if (JSON.stringify(sortNow()) !== usedSort.current) void load(0, null, false, undefined, true);
+    else reload(true);
+  }, [app.refreshed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!o) return <Layout crumbs={[{ title: 'Объект не найден' }]}><div className="y-muted">Нет такого объекта или он вам не виден</div></Layout>;
   if (!view) return <Layout crumbs={[{ title: o.title }]}><div className="y-muted">Загрузка…</div></Layout>;
@@ -204,12 +243,6 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     if (view.id && !view.shared) call('PATCH', `/views/${view.id}`, { body: { widths } }).catch(() => undefined);
   };
   const enumFields = liveFields(o).filter((f) => (f.type === 'enum' || f.type === 'status') && !f.multiple);
-  // Перечитать то, что на экране: таблицу — текущую страницу; доску — с начала и столько же карточек, сколько было
-  // (после «Показать ещё» на ней несколько порций: перечитать одну по курсору — потерять первые, 200 — дозагруженные).
-  // Предел запроса ядра — 500; больше — снова «Показать ещё».
-  const reload = () => void (view.kind === 'kanban'
-    ? load(0, null, false, Math.min(500, Math.max(200, items.length)))
-    : load(page, cursors[page] ?? null));
   const toKanban = () => patchView({ kind: 'kanban', groupBy: view.groupBy ?? enumFields[0]?.id ?? null });
   const open = (id: string) => setQuery({ rec: id, tab: null });
   const toTrash = async () => {
@@ -372,11 +405,11 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
         </div>
       )}
       {view.kind === 'kanban' && view.groupBy && fieldOf(view.groupBy) ? (
-        <KanbanBoard o={o} field={fieldOf(view.groupBy) as FieldM} view={view} items={items} refs={refs} onOpen={open} onMoved={reload}
+        <KanbanBoard o={o} field={fieldOf(view.groupBy) as FieldM} view={view} items={items} refs={refs} onOpen={open} onMoved={() => reload()}
           setGroupBy={(g) => patchView({ groupBy: g })} groupFields={enumFields} />
       ) : (
         <Table view={view} items={items} refs={refs} fieldOf={fieldOf} onSort={sortBy} onOpen={open} selected={selected} setSelected={setSelected}
-          showId={showId} trash={trash} onWidth={setWidth} reload={reload} onOpenCols={() => setPanel('columns')} />
+          showId={showId} trash={trash} onWidth={setWidth} reload={() => reload()} onOpenCols={() => setPanel('columns')} />
       )}
       {view.kind !== 'kanban' && (
         <div className="y-row">
@@ -410,7 +443,7 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
           )}
         </div>
       )}
-      {rec && <RecordDrawer objectKey={o.key} id={rec === 'new' ? null : rec} query={route.query} onClose={() => setQuery({ rec: null, tab: null })} onChanged={reload} />}
+      {rec && <RecordDrawer objectKey={o.key} id={rec === 'new' ? null : rec} query={route.query} onClose={() => setQuery({ rec: null, tab: null })} onChanged={() => reload()} />}
     </Layout>
   );
 }
