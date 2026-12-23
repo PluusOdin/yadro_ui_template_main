@@ -479,6 +479,19 @@ for (const w of WIDTHS) {
         await card.getByRole('button', { name: 'Отменить правки' }).click();
         await colleague.waitFor({ state: 'detached' });
 
+        // Допечатал, пока сохраняется: своя же правка — не «чужая».
+        let release = () => {};
+        const held = new Promise<void>((ok) => { release = ok; });
+        await page.route(`**/api/v1/records/${deal}`, async (r) => { if (r.request().method() === 'PATCH') await held; await r.continue(); });
+        await card.getByLabel('Название').fill('Первая часть');
+        await card.getByRole('button', { name: 'Сохранить' }).click();
+        await card.getByLabel('Название').fill('Первая часть и ещё');
+        release();
+        await shell.getByRole('dialog', { name: 'Первая часть', exact: true }).waitFor();
+        assert.equal(await card.getByLabel('Название').inputValue(), 'Первая часть и ещё');
+        assert.equal(await card.getByText('Другой уже изменил').count(), 0);
+        await page.unroute(`**/api/v1/records/${deal}`);
+
         // Право менять отозвали: кнопки нет, о несохранённом сказано.
         await card.getByLabel('Название').fill('Не сохранится');
         await change({ op: 'setObjectRule', role, object: 'deal', rule: { read: 'all', create: 'none', update: 'none', delete: 'none' } });
@@ -487,7 +500,7 @@ for (const w of WIDTHS) {
         assert.equal(await card.getByRole('button', { name: 'Сохранить' }).count(), 0);
         await card.getByRole('button', { name: 'Убрать эти правки' }).click();
         await card.getByText('правки в них не сохранятся').waitFor({ state: 'detached' });
-        assert.equal((await stored()).title, 'От коллеги');
+        assert.equal((await stored()).title, 'Первая часть');
       } finally {
         await ctx.close();
         await change({ op: 'setObjectRule', role, object: 'deal', rule: null });

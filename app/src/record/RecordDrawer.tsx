@@ -179,7 +179,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
   const save = async () => {
     setBusy(true);
     try {
-      const values = Object.fromEntries(Object.entries(draft).filter(([k]) => o.fields.some((f) => f.id === k && f.type !== 'file')));
+      const values = Object.fromEntries(Object.entries(draft).filter(([k]) => !lost.includes(k) && o.fields.some((f) => f.id === k && f.type !== 'file')));
       if (isNew) {
         const r = await call<{ id: string }>('POST', `/objects/${o.key}/records`, { body: { values } });
         onChanged();
@@ -198,6 +198,8 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
       // Набранное во время сохранения не теряется: убираются только отправленные и с тех пор не тронутые правки.
       setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k, v]) => !(k in values) || JSON.stringify(v) !== JSON.stringify(values[k]))));
       setTheirs({});
+      // Отправленное — своё: перечитанная запись не должна отметить его как чужую правку, если поле за это время допечатали.
+      if (recRef.current?.id === rec.id) recRef.current = { ...recRef.current, values: { ...recRef.current.values, ...values } };
       setProblems([]);
       onChanged();
       // «Сохранено» — когда карточка уже показывает сохранённую версию.
@@ -315,7 +317,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
         <div className="db">{body}</div>
         {tab === 'fields' && !gone && (isNew || rec) && (
           <div className="df">
-            {(isNew || (rec?.access.update && !rec.trash)) && <button className="btn pri" disabled={busy || (!dirty && !isNew)} onClick={() => void save()}><Save />{isNew ? 'Создать' : 'Сохранить'}</button>}
+            {(isNew || (rec?.access.update && !rec.trash)) && <button className="btn pri" disabled={busy || (!isNew && Object.keys(draft).every((k) => lost.includes(k)))} onClick={() => void save()}><Save />{isNew ? 'Создать' : 'Сохранить'}</button>}
             {dirty && !isNew && <button className="btn ghost" onClick={() => { setDraft({}); setTheirs({}); setProblems([]); }}>Отменить правки</button>}
             <span className="sp" />
             {rec?.access.delete && !rec.trash && <button className="btn danger" onClick={() => void toTrash()}><Trash2 />В корзину</button>}

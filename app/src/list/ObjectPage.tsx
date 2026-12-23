@@ -131,9 +131,11 @@ export function ObjectPage({ objectKey }: { objectKey: string }) {
     const [pageIdx, cursor, append = false, limit, keep = false] = args;
     const { o, fieldsWanted } = latest.current;
     if (!o || !view) return;
-    const seq = ++reqSeq.current;
     const sort = sortNow();
     const sortKey = JSON.stringify(sort);
+    // Поле сортировки скрыли или открыли — прежний курсор не подходит: с начала.
+    if (cursor && sortKey !== usedSort.current) { void load(0, null, false, undefined, keep); return; }
+    const seq = ++reqSeq.current;
     inflight.current = { args, sort: sortKey };
     setLoading(true);
     try {
