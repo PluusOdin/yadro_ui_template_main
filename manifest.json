@@ -1,10 +1,15 @@
 {
   "app": "main",
   "name": "Плюс один",
-  "version": "2.3.13",
+  "version": "2.3.24",
   "core": "0.35.0",
   "editable": true,
   "description": "Чистая оболочка интерфейса Ядра: «Меню | Чаты», разделы установленных приложений, списки и карточки записей по адресам /o/, /r/, /a/ на Ките 2. Светлая и тёмная тема.",
+  "ui": {
+    "entry": "elements.html",
+    "settings": "elements.html",
+    "menu": [{ "title": "Элементы интерфейса", "path": "/", "mode": "fill" }]
+  },
   "shell": {
     "entry": "index.html",
     "guide": "ui-guide.md",

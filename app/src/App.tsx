@@ -38,7 +38,7 @@ function Missing({ title, text }: { title: string; text?: string }) {
 function Home() {
   const { me, apps, appsLoaded } = useApp();
   const chats = chatsApp(apps);
-  const withScreens = apps.filter((a) => a.status === 'active' && a.menu.length > 0 && a.code !== chats?.app.code);
+  const withScreens = apps.filter((a) => a.status === 'active' && a.code !== 'main' && a.menu.length > 0 && a.code !== chats?.app.code);
   const firstEntry = withScreens.map((a) => [a, screensOf(a, apps)[0]] as const).find(([, s]) => s);
   const target = firstEntry?.[1] ? screenPath(firstEntry[0].code, firstEntry[1]) : null;
   const { path } = useRoute();

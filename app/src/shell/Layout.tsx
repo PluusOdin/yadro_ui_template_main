@@ -15,7 +15,7 @@ export interface Crumb { title: string; to?: string }
 
 export const LOGO = './brand/logo.svg';
 
-export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTick }: { crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean; bare?: boolean; nochrome?: boolean; openTick?: number }) {
+export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTick, expanded, onDrawerDismiss }: { onDrawerDismiss?: () => void; crumbs: Crumb[]; actions?: ReactNode; children: ReactNode; fill?: boolean; bare?: boolean; nochrome?: boolean; expanded?: boolean; openTick?: number }) {
   const app = useApp();
   const { me, apps, settings, saveSettings, systemName } = app;
   const route = useRoute();
@@ -62,12 +62,12 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
   );
   // В меню — только активные приложения со своими экранами; приложение чатов живёт во вкладке «Чаты».
   const chatsCode = chatsApp(apps)?.app.code;
-  const withScreens = apps.filter((a) => a.status === 'active' && a.menu.length > 0 && a.code !== chatsCode);
+  const withScreens = apps.filter((a) => a.status === 'active' && a.code !== 'main' && a.menu.length > 0 && a.code !== chatsCode);
   const toConfig = (path: string) => (e: MouseEvent) => { e.preventDefault(); close(); void navigate(path); };
 
   return (
-    <div className="app">
-      <aside className={`side${open || fullMenu ? ' open' : ''}${fullMenu ? ' full' : ''}`} aria-label="Меню">
+    <div className={expanded ? 'app app-expanded' : 'app'}>
+      <aside inert={!!onDrawerDismiss} className={`side${open || fullMenu ? ' open' : ''}${fullMenu ? ' full' : ''}`} aria-label="Меню">
         <div className="sw">
           <div className="seg" role="tablist" aria-label="Меню или чаты">
             <button role="tab" aria-selected={!chats} className={chats ? '' : 'on'} onClick={() => { if (chats) void navigate('/'); }}>Меню</button>
@@ -99,7 +99,7 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
         )}
       </aside>
       <div className="main">
-        <header className={`top${bare ? ' bare' : ''}${chats || nochrome ? ' nochrome' : ''}`}>
+        <header inert={!!onDrawerDismiss} className={`top${bare ? ' bare' : ''}${chats || nochrome ? ' nochrome' : ''}`}>
           <button className="btn icon ghost burger" aria-label={back ? 'Назад' : 'Меню'} onClick={() => (back ? void navigate(back) : setOpen(true))}><ArrowLeft /></button>
           <nav className="crumbs" aria-label="Путь">
             {crumbs.map((c, i) => (
@@ -112,8 +112,10 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
           <div className="sp" />
           {actions}
         </header>
-        <main className={`content${fill ? ' fill' : ''}`}>{children}</main>
+        <main className={`content${onDrawerDismiss ? ' drawer-owner' : ''}${fill ? ' fill' : ''}`}>{children}</main>
       </div>
+      {onDrawerDismiss && <div className="scrim booking-scrim" aria-hidden="true"
+        onMouseDown={e => e.preventDefault()} onClick={onDrawerDismiss} />}
     </div>
   );
 }

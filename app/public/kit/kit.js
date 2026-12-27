@@ -167,7 +167,10 @@
     Y.popover(b.dataset.yPopover, b);
   });
   document.addEventListener('pointerdown', (e) => {
-    if (open && !open.pop.contains(e.target) && !open.anchor.contains(e.target)) closePop();
+    if (open && !open.pop.contains(e.target) && (!open.anchor.contains(e.target) || (open.pop.applyOutside && e.target.tagName === 'INPUT'))) {
+      if (open.pop.applyOutside) open.pop.applyOutside();
+      else closePop();
+    }
     if (openPopover && !openPopover.pop.contains(e.target) && !openPopover.anchor.contains(e.target) && !(open && open.pop.contains(e.target))) closeAnchored();
   }, true);
   // Высоту рамки экрана меняет хозяин (авто-высота, окно Ин-108): при той же ширине список не закрываем, а ставим заново.
@@ -184,6 +187,7 @@
   // preventDefault: Escape в списке внутри <dialog> закрывает только список, а не диалог (закрытие — действие по умолчанию).
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (e.target.closest?.('.y-datetime') && !open) return;
     if (open) { const a = open.anchor; closePop(); a.focus({ preventScroll: true }); e.preventDefault(); e.stopPropagation(); }
     else if (openPopover) { const a = openPopover.anchor; closeAnchored(); a.focus({ preventScroll: true }); e.preventDefault(); e.stopPropagation(); }
   }, true);
@@ -389,19 +393,60 @@
   // ── дата и время ─────────────────────────────────────────────────────────
   // Календарь (07.12.2026): ввод даты руками «дд.мм.гггг», переход по годам и месяцам — по заголовку
   // (дни → годы → месяцы → дни), стрелки ‹ › — месяц, в выборе года — 12 лет, в выборе месяца — год.
+  const parseRu = (s) => { const m = /^\s*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})\s*$/.exec(s || ''); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? d : null; };
+  function clockValue(raw) {
+    const m = /^(\d{1,2}):([0-5]\d)$/.exec(raw.trim());
+    return m && +m[1] < 24 ? m[1].padStart(2, '0') + ':' + m[2] : null;
+  }
+  function clockKeys(input) {
+    function part() {
+      const match = /(\d{1,2}):(\d{2})$/.exec(input.value);
+      if (!match || input.selectionStart < match.index || !clockValue(match[0])) return;
+      const minutes = input.selectionStart > match.index + match[1].length;
+      const start = minutes ? input.value.length - 2 : match.index;
+      return [start, minutes ? input.value.length : start + match[1].length, minutes ? 60 : 24];
+    }
+    input.addEventListener('click', () => {
+      const seg = part();
+      if (seg && input.selectionStart === input.selectionEnd) input.setSelectionRange(seg[0], seg[1]);
+    });
+    input.addEventListener('keydown', e => {
+      if (input.readOnly || !['ArrowUp','ArrowDown'].includes(e.key)) return;
+      const seg = part();
+      if (!seg) return;
+      e.preventDefault();
+      const [a,b,n] = seg;
+      const next = (+input.value.slice(a,b) + (e.key === 'ArrowUp' ? 1 : -1) + n) % n;
+      input.setRangeText(String(next).padStart(2,'0'), a,b,'select');
+      fire(input,'input');
+    });
+  }
   function calendar({ value, min, max, onPick, withTime, time }) {
     const wrap = el('div', 'y-calendar');
     let view = value ? new Date(value.getFullYear(), value.getMonth(), 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     let mode = 'days';
     let t = time || '12:00';
+    let dateText = value ? ruD(value) : '';
+    let changed = false;
+    function apply() {
+      const d = parseRu(dateText);
+      const clock = clockValue(t);
+      const valid = d && (!min || isoD(d) >= min) && (!max || isoD(d) <= max);
+      const dateBox = wrap.querySelector('.y-calendar__type input');
+      const timeBox = wrap.querySelector('.y-calendar__time');
+      dateBox.setAttribute('aria-invalid', String(!valid));
+      timeBox.setAttribute('aria-invalid', String(!clock));
+      if (!valid || !clock) { (!valid ? dateBox : timeBox).focus(); return; }
+      onPick(d, clock);
+    }
+    wrap.applyOutside = () => changed ? apply() : closePop();
     let focusDay = value || new Date();
-    const parseRu = (s) => { const m = /^\s*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})\s*$/.exec(s || ''); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? d : null; };
     function render() {
       const y = view.getFullYear(); const m = view.getMonth();
       const y0 = y - (y % 12);
       const title = mode === 'days' ? `${MONTHS[m]} ${y}` : mode === 'months' ? `${y}` : `${y0} — ${y0 + 11}`;
       const navLabel = mode === 'days' ? ['Предыдущий месяц', 'Следующий месяц'] : mode === 'months' ? ['Предыдущий год', 'Следующий год'] : ['Раньше', 'Позже'];
-      let h = `<div class="y-calendar__type"><input class="y-input y-input--sm" type="text" inputmode="numeric" placeholder="дд.мм.гггг" aria-label="Дата: ввести руками" value="${value ? ruD(value) : ''}"></div>
+      let h = `<div class="y-calendar__type"><input class="y-input y-input--sm" type="text" inputmode="numeric" placeholder="дд.мм.гггг" aria-label="Дата: ввести руками" value="${esc(dateText)}">${withTime ? `<input class="y-input y-input--sm y-calendar__time" type="text" value="${esc(t)}" aria-label="Время">` : ''}</div>
         <div class="y-calendar__head"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="-1" aria-label="${navLabel[0]}">‹</button>
         <button type="button" class="y-calendar__title" data-up aria-label="${mode === 'days' ? 'Выбрать год и месяц' : mode === 'years' ? 'Год' : 'Выбрать год'}">${title}</button>
         <button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="1" aria-label="${navLabel[1]}">›</button></div>`;
@@ -426,10 +471,19 @@
         }
         h += '</div>';
       }
-      h += `<div class="y-calendar__foot">${withTime ? `<input class="y-input y-input--sm y-calendar__time" type="text" inputmode="numeric" value="${t}" aria-label="Время">` : ''}<span class="y-spacer"></span><button type="button" class="y-btn y-btn--ghost y-btn--sm" data-today>Сегодня</button>${value ? '<button type="button" class="y-btn y-btn--ghost y-btn--sm" data-clear>Очистить</button>' : ''}</div>`;
+      h += `<div class="y-calendar__foot"><span class="y-spacer"></span><button type="button" class="y-btn y-btn--ghost y-btn--sm" data-today>Сегодня</button>${value ? '<button type="button" class="y-btn y-btn--ghost y-btn--sm" data-clear>Очистить</button>' : ''}${withTime ? '<button type="button" class="y-btn y-btn--primary y-btn--sm" data-apply>Применить</button>' : ''}</div>`;
       wrap.innerHTML = h;
-      const ti = wrap.querySelector('.y-calendar__time'); if (ti) ti.addEventListener('change', () => { if (/^\d{1,2}:\d\d$/.test(ti.value)) t = ti.value.padStart(5, '0'); });
+      const ti = wrap.querySelector('.y-calendar__time');
       const typed = wrap.querySelector('.y-calendar__type input');
+      if (ti) {
+        clockKeys(ti);
+        ti.addEventListener('input', () => { changed = true; t = ti.value; ti.removeAttribute('aria-invalid'); });
+        typed.addEventListener('input', () => { changed = true; dateText = typed.value; typed.removeAttribute('aria-invalid'); });
+        for (const box of [ti,typed]) box.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); apply(); }
+        });
+        return;
+      }
       const takeTyped = () => { const d = parseRu(typed.value); if (d) { onPick(d, t); return true; } if (typed.value.trim()) typed.setAttribute('aria-invalid', 'true'); return false; };
       typed.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); takeTyped(); } });
       typed.addEventListener('input', () => { typed.removeAttribute('aria-invalid'); const d = parseRu(typed.value); if (d) { view = new Date(d.getFullYear(), d.getMonth(), 1); focusDay = d; } });
@@ -444,6 +498,14 @@
       if (b.hasAttribute('data-up')) { mode = mode === 'days' ? 'years' : mode === 'months' ? 'years' : 'years'; render(); return; }
       if (b.dataset.y) { view = new Date(Number(b.dataset.y), view.getMonth(), 1); mode = 'months'; render(); return; }
       if (b.dataset.m) { view = new Date(view.getFullYear(), Number(b.dataset.m), 1); mode = 'days'; render(); wrap.focusFirst(); return; }
+      if (b.hasAttribute('data-apply')) { apply(); return; }
+      if (withTime && (b.dataset.d || b.hasAttribute('data-today'))) {
+        value = focusDay = b.dataset.d ? parseD(b.dataset.d) : new Date();
+        dateText = ruD(value);
+        changed = true;
+        view = new Date(value.getFullYear(), value.getMonth(), 1);
+        mode = 'days'; render(); wrap.focusFirst(); return;
+      }
       if (b.hasAttribute('data-today')) { onPick(new Date(), t); return; }
       if (b.hasAttribute('data-clear')) { onPick(null); return; }
       if (b.dataset.d) onPick(parseD(b.dataset.d), t);
@@ -474,9 +536,93 @@
     box.focusFirst = () => { const s = box.querySelector('[aria-selected]') || box.querySelector(`button:nth-child(${Math.round(9 * 60 / st) + 1})`); s?.scrollIntoView({ block: 'center' }); (s || box.firstChild).focus({ preventScroll: true }); };
     return box;
   }
+  function upgradeDateTime(inp) {
+    const group = el('div', 'y-datetime');
+    native(inp, group);
+    group.setAttribute('role','group');
+    group.removeAttribute('aria-expanded');
+    const text = el('input', 'y-input' + (inp.classList.contains('y-input--sm') ? ' y-input--sm' : ''));
+    text.placeholder = inp.placeholder || 'дд.мм.гггг чч:мм';
+    text.autocomplete = 'off';
+    text.setAttribute('aria-label', group.getAttribute('aria-label') || 'Дата и время');
+    if (group.hasAttribute('aria-labelledby')) text.setAttribute('aria-labelledby', group.getAttribute('aria-labelledby'));
+    const btn = el('button', 'y-date');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'Открыть календарь');
+    btn.setAttribute('aria-haspopup','dialog');
+    group.append(text,btn);
+    group.focus = opts => text.focus(opts);
+    const display = () => inp.value ? ruD(parseD(inp.value)) + ' ' + inp.value.slice(11,16) : '';
+    function paint() {
+      text.value = display();
+      btn.disabled = inp.disabled || inp.readOnly;
+      text.disabled = inp.disabled;
+      text.readOnly = inp.readOnly;
+      invalid(inp,text);
+      inp._ySig = sig(inp,inp.value) + inp.readOnly;
+    }
+    inp._yPaint = paint;
+    inp._ySync = () => { if (sig(inp,inp.value) + inp.readOnly !== inp._ySig) paint(); };
+    inp.addEventListener('change',paint);
+    inp.addEventListener('input',paint);
+    paint();
+    function commit(v) {
+      if (inp.disabled || inp.readOnly) return false;
+      if (v) {
+        const probe = inp.cloneNode(false);
+        probe.value = v;
+        if (!probe.value || probe.validity.rangeUnderflow || probe.validity.rangeOverflow) return false;
+      }
+      if (v !== inp.value.slice(0,16)) {
+        setVal(inp,v);
+        fire(inp,'input'); fire(inp,'change');
+      } else paint();
+      return true;
+    }
+    function accept() {
+      if (text.value === display()) { paint(); return; }
+      const pair = text.value.trim().split(/\s+/);
+      const d = parseRu(pair[0]);
+      const t = clockValue(pair[1] || '');
+      if (!text.value.trim()) commit('');
+      else if (!(d && t && pair.length === 2 && commit(isoD(d)+'T'+t))) {
+        text.setAttribute('aria-invalid','true');
+      }
+    }
+    clockKeys(text);
+    text.addEventListener('blur',accept);
+    text.addEventListener('input', () => text.removeAttribute('aria-invalid'));
+    text.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' && e.key !== 'Enter') return;
+      e.stopPropagation(); e.preventDefault();
+      if (e.key === 'Escape') paint(); else accept();
+    });
+    btn.addEventListener('click', () => {
+      if (open?.anchor === group) { open.pop.applyOutside(); return; }
+      const pop = el('div','y-listbox');
+      pop.style.padding = '0'; pop.style.maxHeight = 'none';
+      const inner = calendar({
+        value: parseD(inp.value), min: inp.min.slice(0,10), max: inp.max.slice(0,10),
+        withTime: true, time: inp.value.slice(11,16),
+        onPick(d,t) {
+          if (!commit(d ? isoD(d)+'T'+t : '')) {
+            inner.querySelector('.y-calendar__time').setAttribute('aria-invalid','true');
+            return;
+          }
+          closePop(); text.focus({preventScroll:true});
+        }
+      });
+      pop.append(inner);
+      pop.applyOutside = inner.applyOutside;
+      btn.setAttribute('aria-expanded','true');
+      showPop(pop,group, () => btn.setAttribute('aria-expanded','false'));
+      inner.focusFirst();
+    });
+  }
   function upgradeDate(inp) {
     if (inp.dataset.yUp) return; inp.dataset.yUp = '1';
-    const kind = inp.type; // date | time | datetime-local
+    const kind = inp.type;
+    if (kind === 'datetime-local') return upgradeDateTime(inp);
     const btn = el('button', `y-input y-date${kind === 'time' ? ' y-date--time' : ''}${inp.classList.contains('y-input--sm') ? ' y-input--sm' : ''}`);
     btn.setAttribute('aria-haspopup', 'dialog');
     native(inp, btn);
@@ -485,7 +631,7 @@
       if (!v) return `<span class="y-select__value" data-placeholder>${esc(inp.placeholder || (kind === 'time' ? 'чч:мм' : 'дд.мм.гггг'))}</span>`;
       if (kind === 'time') return `<span class="y-select__value">${v.slice(0, 5)}</span>`;
       const d = parseD(v);
-      return `<span class="y-select__value">${d ? ruD(d) : esc(v)}${kind === 'datetime-local' ? ` ${v.slice(11, 16)}` : ''}</span>`;
+      return `<span class="y-select__value">${d ? ruD(d) : esc(v)}</span>`;
     };
     const paint = () => { btn.innerHTML = text(); btn.disabled = inp.disabled; invalid(inp, btn); };
     inp._yPaint = paint;
@@ -498,8 +644,8 @@
       const set = (v) => { setVal(inp, v); fire(inp, 'input'); fire(inp, 'change'); closePop(); btn.focus({ preventScroll: true }); };
       const inner = kind === 'time'
         ? timelist({ value: inp.value.slice(0, 5), step: inp.step, onPick: set })
-        : calendar({ value: parseD(inp.value), min: inp.min?.slice(0, 10), max: inp.max?.slice(0, 10), withTime: kind === 'datetime-local', time: inp.value.slice(11, 16) || '12:00',
-          onPick: (d, t) => set(d ? (kind === 'datetime-local' ? `${isoD(d)}T${t}` : isoD(d)) : '') });
+        : calendar({ value: parseD(inp.value), min: inp.min?.slice(0, 10), max: inp.max?.slice(0, 10), withTime: false,
+          onPick: d => set(d ? isoD(d) : '') });
       pop.appendChild(inner);
       showPop(pop, btn);
       inner.focusFirst();

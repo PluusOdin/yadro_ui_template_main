@@ -253,3 +253,15 @@ dialog.manual-run { padding: 0; border: 0; background: transparent; color: inher
 dialog.manual-run::backdrop { background: rgb(0 0 0 / 48%); }
 .manual-run .y-dialog { width: min(440px, 94vw); overflow-wrap: anywhere; }
 .manual-run ol { max-height: 36vh; overflow: auto; padding-left: 2em; }
+
+.app.app-expanded { grid-template-columns: minmax(0, 1fr); }
+.app-expanded > .side, .app-expanded > .main > .top { display: none; }
+.app-expanded > .main > .content.fill { height: 100vh; height: 100dvh; }
+
+/* The booking frame already shades its own board. Keep it above this layer. */
+.app > .booking-scrim {
+  z-index: 21;
+  background: var(--y-color-scrim, rgba(0,0,0,.4));
+  -webkit-backdrop-filter: blur(3px);
+}
+.app > .main > .content.drawer-owner { position: relative; z-index: 22; }
