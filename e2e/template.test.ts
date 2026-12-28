@@ -203,6 +203,65 @@ for (const w of WIDTHS) {
       await ctx.close();
     });
 
+    test('дата сделки без времени и запрет частичного сохранения', async () => {
+      const { ctx, page } = await context(w.width, w.height);
+      let id = '';
+      try {
+        const original = '2026-12-20T05:35:00Z';
+        id = await stand.db.create('deal', { title: 'Проверка дат', responsible: stand.db.e.ivanov, stage: 'new', start_at: original });
+        const read = async () => (await stand.db.call('GET', '/records/' + id, { cookie: stand.admin })).json.values;
+        const shell = await enter(page, 'ivanov', '/o/deal?rec=' + id);
+        const card = shell.getByRole('dialog', { name: 'Проверка дат' });
+        const start = card.locator('#f-start_at__btn input');
+        const end = card.locator('#f-end_at__btn input');
+        const save = card.getByRole('button', { name: 'Сохранить', exact: true });
+        await start.waitFor({ timeout: 8000 });
+        const time = (await start.inputValue()).slice(-5);
+        await start.fill('28.12.2026');
+        await card.getByLabel('Название').fill('Изменённая сделка');
+        assert.equal(await start.inputValue(), '28.12.2026 ' + time);
+        await end.fill('31.02.2026');
+        await save.click();
+        await card.getByText('Введите существующую дату в формате ДД.ММ.ГГГГ').waitFor({ timeout: 2500 });
+        assert.equal((await read()).title, 'Проверка дат');
+        await end.fill('29.12.2026 24:10');
+        await save.click();
+        await card.getByText('Введите время в формате ЧЧ:ММ от 00:00 до 23:59').waitFor({ timeout: 2500 });
+        assert.equal(Date.parse((await read()).start_at), Date.parse(original));
+        await end.fill('29.12.2026');
+        await save.click();
+        await shell.getByText('Сохранено').waitFor({ timeout: 5000 });
+        const values = await read();
+        assert.equal(values.title, 'Изменённая сделка');
+        assert.equal(Date.parse(values.start_at), Date.parse('2026-12-28T05:35:00Z'));
+        await page.reload();
+        const reopened = shell.getByRole('dialog', { name: 'Изменённая сделка' });
+        assert.equal(await reopened.locator('#f-start_at__btn input').inputValue(), '28.12.2026 ' + time);
+        assert.equal(await reopened.locator('#f-end_at__btn input').inputValue(), '29.12.2026 12:00');
+        await reopened.getByLabel('Название').fill('Изменение с календарём');
+        await reopened.locator('#f-end_at__btn button').click();
+        const popup = shell.locator('.y-calendar');
+        await popup.locator('.y-calendar__time').fill('25:00');
+        const submit = reopened.getByRole('button', { name: 'Сохранить', exact: true });
+        await submit.press('Enter');
+        await shell.getByText('Примените дату в календаре или закройте его').waitFor({ timeout: 2500 });
+        assert.equal((await read()).title, 'Изменённая сделка');
+        await submit.click();
+        await reopened.getByText('Введите время в формате ЧЧ:ММ от 00:00 до 23:59').waitFor({ timeout: 2500 });
+        assert.equal((await read()).title, 'Изменённая сделка');
+        await popup.locator('.y-calendar__time').fill('17:15');
+        await popup.getByRole('button', { name: 'Применить' }).click();
+        await submit.click();
+        await shell.getByText('Сохранено').waitFor({ timeout: 5000 });
+        const saved = await read();
+        assert.equal(saved.title, 'Изменение с календарём');
+        assert.equal(Date.parse(saved.end_at) - Date.parse(values.end_at), 315 * 60000);
+      } finally {
+        await ctx.close();
+        if (id) await stand.db.call('DELETE', '/records/' + id, { cookie: stand.admin });
+      }
+    });
+
     test('список и карточка: правка, история с откатом, журнал «через интерфейс main», файл', async (t) => {
       const { ctx, page } = await context(w.width, w.height);
       // Объектов в меню нет (В1А): список открывается по адресу.

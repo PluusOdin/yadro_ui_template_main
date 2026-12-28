@@ -64,7 +64,7 @@ export function Show({ f, v, refs, link = true }: { f: FieldM; v: unknown; refs:
 // ── Редакторы ───────────────────────────────────────────────────────────────
 
 
-interface EditorProps { f: FieldM; v: unknown; set: (v: unknown) => void; refs: Refs; setRefs: (r: Refs) => void; model: ModelM; disabled?: boolean }
+interface EditorProps { recordDate?: boolean; f: FieldM; v: unknown; set: (v: unknown) => void; refs: Refs; setRefs: (r: Refs) => void; model: ModelM; disabled?: boolean }
 
 /** Редактор по типу поля (Ин-07). */
 export function Editor(p: EditorProps): ReactNode {
@@ -95,7 +95,7 @@ export function Editor(p: EditorProps): ReactNode {
     case 'date':
       return <input id={id} className="y-input" type="date" value={(v as string) ?? ''} disabled={disabled} onChange={(e) => set(e.target.value || null)} />;
     case 'datetime':
-      return <input id={id} className="y-input" type="datetime-local" value={v ? toLocalInput(String(v)) : ''} disabled={disabled} onChange={(e) => set(e.target.value ? fromLocalInput(e.target.value) : null)} />;
+      return <input id={id} className="y-input" type="datetime-local" data-record-date={p.recordDate || undefined} value={v ? toLocalInput(String(v)) : ''} disabled={disabled} onChange={(e) => set(e.target.value ? fromLocalInput(e.target.value) : null)} />;
     case 'enum': case 'status': {
       const values = (f.values ?? []).filter((x) => !x.disabled || (Array.isArray(v) ? v.includes(x.id) : v === x.id)).sort((a, b) => a.position - b.position);
       if (f.multiple) {

@@ -394,6 +394,11 @@
   // Календарь (07.12.2026): ввод даты руками «дд.мм.гггг», переход по годам и месяцам — по заголовку
   // (дни → годы → месяцы → дни), стрелки ‹ › — месяц, в выборе года — 12 лет, в выборе месяца — год.
   const parseRu = (s) => { const m = /^\s*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})\s*$/.exec(s || ''); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? d : null; };
+  // Date превращает годы 00–99 в 1900–1999. Не подменяем введённый год.
+  function recordDay(raw) {
+    const d = parseRu(raw);
+    return d && d.getFullYear() === Number(raw.trim().slice(-4)) ? d : null;
+  }
   function clockValue(raw) {
     const m = /^(\d{1,2}):([0-5]\d)$/.exec(raw.trim());
     return m && +m[1] < 24 ? m[1].padStart(2, '0') + ':' + m[2] : null;
@@ -421,7 +426,7 @@
       fire(input,'input');
     });
   }
-  function calendar({ value, min, max, onPick, withTime, time }) {
+  function calendar({ value, min, max, onPick, withTime, time, recordError }) {
     const wrap = el('div', 'y-calendar');
     let view = value ? new Date(value.getFullYear(), value.getMonth(), 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     let mode = 'days';
@@ -429,14 +434,18 @@
     let dateText = value ? ruD(value) : '';
     let changed = false;
     function apply() {
-      const d = parseRu(dateText);
-      const clock = clockValue(t);
+      const d = recordError ? recordDay(dateText) : parseRu(dateText);
+      const clock = clockValue(recordError && !t.trim() ? time || '12:00' : t);
       const valid = d && (!min || isoD(d) >= min) && (!max || isoD(d) <= max);
       const dateBox = wrap.querySelector('.y-calendar__type input');
       const timeBox = wrap.querySelector('.y-calendar__time');
       dateBox.setAttribute('aria-invalid', String(!valid));
       timeBox.setAttribute('aria-invalid', String(!clock));
-      if (!valid || !clock) { (!valid ? dateBox : timeBox).focus(); return; }
+      if (!valid || !clock) {
+        recordError?.(!valid ? 'date' : 'time');
+        (!valid ? dateBox : timeBox).focus();
+        return;
+      }
       onPick(d, clock);
     }
     wrap.applyOutside = () => changed ? apply() : closePop();
@@ -551,9 +560,32 @@
     btn.setAttribute('aria-label', 'Открыть календарь');
     btn.setAttribute('aria-haspopup','dialog');
     group.append(text,btn);
+    // В карточке запись отправляет React, без нативного submit. Видимый
+    // редактор хранит ошибку до исправления или явной отмены ввода.
+    const record = inp.hasAttribute('data-record-date');
+    const hint = record ? el('span', 'err') : null;
+    if (hint) {
+      hint.hidden = true;
+      hint.id = group.id + '__error';
+      hint.setAttribute('role','alert');
+      text.setAttribute('aria-describedby', hint.id);
+      group.after(hint);
+    }
+    function error(kind) {
+      if (kind) text.setAttribute('aria-invalid','true');
+      else text.removeAttribute('aria-invalid');
+      if (!hint) return;
+      const message = kind === 'date' ? 'Введите существующую дату в формате ДД.ММ.ГГГГ'
+        : kind === 'time' ? 'Введите время в формате ЧЧ:ММ от 00:00 до 23:59'
+        : kind === 'range' ? 'Дата и время вне допустимого диапазона' : '';
+      text.setCustomValidity(message);
+      hint.textContent = message;
+      hint.hidden = !message;
+    }
     group.focus = opts => text.focus(opts);
     const display = () => inp.value ? ruD(parseD(inp.value)) + ' ' + inp.value.slice(11,16) : '';
     function paint() {
+      error();
       text.value = display();
       btn.disabled = inp.disabled || inp.readOnly;
       text.disabled = inp.disabled;
@@ -582,16 +614,16 @@
     function accept() {
       if (text.value === display()) { paint(); return; }
       const pair = text.value.trim().split(/\s+/);
-      const d = parseRu(pair[0]);
-      const t = clockValue(pair[1] || '');
+      const d = record ? recordDay(pair[0]) : parseRu(pair[0]);
+      const t = record && pair.length === 1 ? inp.value.slice(11,16) || '12:00' : clockValue(pair[1] || '');
       if (!text.value.trim()) commit('');
-      else if (!(d && t && pair.length === 2 && commit(isoD(d)+'T'+t))) {
-        text.setAttribute('aria-invalid','true');
-      }
+      else if (!d) error('date');
+      else if (!t || pair.length > 2) error('time');
+      else if (!commit(isoD(d)+'T'+t)) error('range');
     }
     clockKeys(text);
     text.addEventListener('blur',accept);
-    text.addEventListener('input', () => text.removeAttribute('aria-invalid'));
+    text.addEventListener('input', () => error());
     text.addEventListener('keydown', e => {
       if (e.key !== 'Escape' && e.key !== 'Enter') return;
       e.stopPropagation(); e.preventDefault();
@@ -604,6 +636,7 @@
       const inner = calendar({
         value: parseD(inp.value), min: inp.min.slice(0,10), max: inp.max.slice(0,10),
         withTime: true, time: inp.value.slice(11,16),
+        recordError: record ? error : undefined,
         onPick(d,t) {
           if (!commit(d ? isoD(d)+'T'+t : '')) {
             inner.querySelector('.y-calendar__time').setAttribute('aria-invalid','true');
@@ -615,7 +648,10 @@
       pop.append(inner);
       pop.applyOutside = inner.applyOutside;
       btn.setAttribute('aria-expanded','true');
-      showPop(pop,group, () => btn.setAttribute('aria-expanded','false'));
+      showPop(pop,group, () => {
+        btn.setAttribute('aria-expanded','false');
+        if (record && text.value === display()) error();
+      });
       inner.focusFirst();
     });
   }
