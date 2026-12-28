@@ -426,22 +426,25 @@
       fire(input,'input');
     });
   }
-  function calendar({ value, min, max, onPick, withTime, time, recordError }) {
+  // Сутки целиком (data-record-date="day"): значение исходного поля с меткой в миллисекундах. У введённого времени
+  // секунд нет, поэтому «10.01.2031» и «10.01.2031 00:00» — разные значения, и React видит оба. Полю нужен step="any".
+  const WHOLE_DAY = 'T00:00:00.001';
+  function calendar({ value, min, max, onPick, withTime, time, recordError, dayOnly }) {
     const wrap = el('div', 'y-calendar');
     let view = value ? new Date(value.getFullYear(), value.getMonth(), 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     let mode = 'days';
-    let t = time || '12:00';
+    let t = time || (dayOnly ? '' : '12:00');
     let dateText = value ? ruD(value) : '';
     let changed = false;
     function apply() {
       const d = recordError ? recordDay(dateText) : parseRu(dateText);
-      const clock = clockValue(recordError && !t.trim() ? time || '12:00' : t);
+      const clock = dayOnly && !t.trim() ? '' : clockValue(recordError && !t.trim() ? time || '12:00' : t);
       const valid = d && (!min || isoD(d) >= min) && (!max || isoD(d) <= max);
       const dateBox = wrap.querySelector('.y-calendar__type input');
       const timeBox = wrap.querySelector('.y-calendar__time');
       dateBox.setAttribute('aria-invalid', String(!valid));
-      timeBox.setAttribute('aria-invalid', String(!clock));
-      if (!valid || !clock) {
+      timeBox.setAttribute('aria-invalid', String(clock === null));
+      if (!valid || clock === null) {
         recordError?.(!valid ? 'date' : 'time');
         (!valid ? dateBox : timeBox).focus();
         return;
@@ -455,7 +458,7 @@
       const y0 = y - (y % 12);
       const title = mode === 'days' ? `${MONTHS[m]} ${y}` : mode === 'months' ? `${y}` : `${y0} — ${y0 + 11}`;
       const navLabel = mode === 'days' ? ['Предыдущий месяц', 'Следующий месяц'] : mode === 'months' ? ['Предыдущий год', 'Следующий год'] : ['Раньше', 'Позже'];
-      let h = `<div class="y-calendar__type"><input class="y-input y-input--sm" type="text" inputmode="numeric" placeholder="дд.мм.гггг" aria-label="Дата: ввести руками" value="${esc(dateText)}">${withTime ? `<input class="y-input y-input--sm y-calendar__time" type="text" value="${esc(t)}" aria-label="Время">` : ''}</div>
+      let h = `<div class="y-calendar__type"><input class="y-input y-input--sm" type="text" inputmode="numeric" placeholder="дд.мм.гггг" aria-label="Дата: ввести руками" value="${esc(dateText)}">${withTime ? `<input class="y-input y-input--sm y-calendar__time" type="text" placeholder="чч:мм" value="${esc(t)}" aria-label="Время">` : ''}</div>
         <div class="y-calendar__head"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="-1" aria-label="${navLabel[0]}">‹</button>
         <button type="button" class="y-calendar__title" data-up aria-label="${mode === 'days' ? 'Выбрать год и месяц' : mode === 'years' ? 'Год' : 'Выбрать год'}">${title}</button>
         <button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-nav="1" aria-label="${navLabel[1]}">›</button></div>`;
@@ -563,6 +566,10 @@
     // В карточке запись отправляет React, без нативного submit. Видимый
     // редактор хранит ошибку до исправления или явной отмены ввода.
     const record = inp.hasAttribute('data-record-date');
+    // Фильтр: дата без времени — сутки целиком, время не подставляется.
+    const dayOnly = inp.dataset.recordDate === 'day';
+    const whole = () => dayOnly && inp.value.endsWith(WHOLE_DAY);
+    const clockNow = () => (whole() ? '' : inp.value.slice(11,16));
     const hint = record ? el('span', 'err') : null;
     if (hint) {
       hint.hidden = true;
@@ -583,7 +590,7 @@
       hint.hidden = !message;
     }
     group.focus = opts => text.focus(opts);
-    const display = () => inp.value ? ruD(parseD(inp.value)) + ' ' + inp.value.slice(11,16) : '';
+    const display = () => inp.value ? (ruD(parseD(inp.value)) + ' ' + clockNow()).trim() : '';
     function paint() {
       error();
       text.value = display();
@@ -605,7 +612,7 @@
         probe.value = v;
         if (!probe.value || probe.validity.rangeUnderflow || probe.validity.rangeOverflow) return false;
       }
-      if (v !== inp.value.slice(0,16)) {
+      if (v !== (whole() ? inp.value : inp.value.slice(0,16))) {
         setVal(inp,v);
         fire(inp,'input'); fire(inp,'change');
       } else paint();
@@ -615,9 +622,11 @@
       if (text.value === display()) { paint(); return; }
       const pair = text.value.trim().split(/\s+/);
       const d = record ? recordDay(pair[0]) : parseRu(pair[0]);
+      const day = dayOnly && pair.length === 1;
       const t = record && pair.length === 1 ? inp.value.slice(11,16) || '12:00' : clockValue(pair[1] || '');
       if (!text.value.trim()) commit('');
       else if (!d) error('date');
+      else if (day) { if (!commit(isoD(d)+WHOLE_DAY)) error('range'); }
       else if (!t || pair.length > 2) error('time');
       else if (!commit(isoD(d)+'T'+t)) error('range');
     }
@@ -635,10 +644,10 @@
       pop.style.padding = '0'; pop.style.maxHeight = 'none';
       const inner = calendar({
         value: parseD(inp.value), min: inp.min.slice(0,10), max: inp.max.slice(0,10),
-        withTime: true, time: inp.value.slice(11,16),
+        withTime: true, time: clockNow(), dayOnly,
         recordError: record ? error : undefined,
         onPick(d,t) {
-          if (!commit(d ? isoD(d)+'T'+t : '')) {
+          if (!commit(d ? isoD(d)+(t ? 'T'+t : WHOLE_DAY) : '')) {
             inner.querySelector('.y-calendar__time').setAttribute('aria-invalid','true');
             return;
           }

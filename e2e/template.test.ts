@@ -384,18 +384,28 @@ for (const w of WIDTHS) {
       await ctx.close();
     });
 
-    test('фильтр по дате: без времени — действует, неверная дата не снимает условие молча', async () => {
+    test('фильтр по дате: без времени — сутки целиком, неверная дата не снимает условие молча', async () => {
       const { ctx, page } = await context(w.width, w.height);
       const made: string[] = [];
       try {
-        for (const [title, start_at] of [['Ранняя дата', '2031-01-05T09:00:00Z'], ['Поздняя дата', '2031-01-15T09:00:00Z']]) {
+        // Пояс компании в стенде — Москва: 9 января 23:59:30, 10 января 00:00, 14:00 и 23:59:30, 11 января 00:00.
+        for (const [title, start_at] of [['Срок 1', '2031-01-09T20:59:30Z'], ['Срок 2', '2031-01-09T21:00:00Z'], ['Срок 3', '2031-01-10T11:00:00Z'],
+          ['Срок 4', '2031-01-10T20:59:30Z'], ['Срок 5', '2031-01-10T21:00:00Z']]) {
           made.push(await stand.db.create('deal', { title, responsible: stand.db.e.ivanov, stage: 'new', start_at }));
         }
         const shell = await enter(page, 'ivanov', '/o/deal');
         await allRecords(shell);
-        const early = shell.getByRole('cell', { name: /Ранняя дата/ });
-        const late = shell.getByRole('cell', { name: /Поздняя дата/ });
-        await early.waitFor();
+        const rows = shell.getByRole('cell', { name: /^Срок \d$/ });
+        /** Дождаться ровно этих сделок теста в списке. */
+        const listed = async (want: string) => {
+          let got = '';
+          for (let k = 0; k < 50 && got !== want; k++) {
+            if (k) await page.waitForTimeout(200);
+            got = (await rows.allTextContents()).map((x) => x.replace(/\D/g, '')).sort().join('');
+          }
+          assert.equal(got, want);
+        };
+        await listed('12345');
         await shell.getByRole('button', { name: 'Фильтр', exact: true }).click();
         const pop = shell.getByRole('dialog', { name: 'Фильтр' });
         await pop.getByRole('combobox', { name: 'Поле' }).click();
@@ -430,12 +440,38 @@ for (const w of WIDTHS) {
         await page.keyboard.press('Escape');
         await shell.locator('.y-calendar').waitFor({ state: 'detached' });
 
+        const op = async (name: RegExp) => {
+          await pop.getByRole('combobox', { name: 'Условие' }).click();
+          await shell.getByRole('option', { name }).click();
+        };
+        const reopen = () => shell.getByRole('button', { name: 'Фильтр', exact: true }).click();
         await date.fill('10.01.2031');
         await find.click();
-        await early.waitFor({ state: 'detached' });
-        await late.waitFor();
-        await shell.getByRole('button', { name: 'Фильтр', exact: true }).click();
-        assert.equal(await date.inputValue(), '10.01.2031 12:00');
+        await listed('2345');
+        for (const [name, want] of [[/^меньше$/i, '1'], [/^не больше$/i, '1234'], [/^больше$/i, '5'], [/^равно$/i, '234']] as const) {
+          await reopen();
+          assert.equal(await date.inputValue(), '10.01.2031', 'окно показывает дату, как её ввели');
+          await op(name);
+          await find.click();
+          await listed(want);
+        }
+        // «Равно» возвращается одной строкой; то же число со временем 00:00 — уже момент, а не сутки.
+        await reopen();
+        await date.first().waitFor();
+        assert.equal(await date.count(), 1);
+        assert.match((await pop.getByRole('combobox', { name: 'Условие' }).textContent()) ?? '', /^\s*равно\s*$/i);
+        await date.fill('10.01.2031 00:00');
+        await find.click();
+        await listed('2');
+        // Календарь: день без времени — тоже сутки.
+        await reopen();
+        await pop.getByRole('button', { name: 'Открыть календарь' }).click();
+        await shell.locator('.y-calendar__time').fill('');
+        await shell.locator('.y-calendar [data-d="2031-01-11"]').click();
+        await shell.locator('.y-calendar').getByRole('button', { name: 'Применить' }).click();
+        assert.equal(await date.inputValue(), '11.01.2031');
+        await find.click();
+        await listed('5');
       } finally {
         await ctx.close();
         for (const id of made) await stand.db.call('DELETE', '/records/' + id, { cookie: stand.admin });
