@@ -156,7 +156,7 @@ h2 { font-size: 15px; margin: 0; font-weight: 600; }
 .fld { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
 .fld .lbl { display: flex; gap: 6px; align-items: center; }
 .fld .req { color: var(--danger); }
-.fld .err { color: var(--danger); font-size: 12.5px; }
+.fld .err, .y-flt .err { color: var(--danger); font-size: 12.5px; }
 .fld .hint { font-size: 12px; color: var(--warn); }
 .fld .ro { color: var(--fg); font-size: 14px; padding: 9px 0; overflow-wrap: anywhere; }
 .money { display: grid; grid-template-columns: 1fr 96px; gap: 6px; }

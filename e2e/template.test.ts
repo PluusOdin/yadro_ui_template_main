@@ -239,6 +239,8 @@ for (const w of WIDTHS) {
         assert.equal(await reopened.locator('#f-start_at__btn input').inputValue(), '28.12.2026 ' + time);
         assert.equal(await reopened.locator('#f-end_at__btn input').inputValue(), '29.12.2026 12:00');
         await reopened.getByLabel('Название').fill('Изменение с календарём');
+        // Поле — к верху карточки: иначе на ПК открытый календарь закрывает кнопку «Сохранить».
+        await reopened.locator('#f-end_at__btn').evaluate((el) => el.scrollIntoView({ block: 'start' }));
         await reopened.locator('#f-end_at__btn button').click();
         const popup = shell.locator('.y-calendar');
         await popup.locator('.y-calendar__time').fill('25:00');
@@ -380,6 +382,64 @@ for (const w of WIDTHS) {
       await cols.getByRole('button', { name: 'Отмена' }).click();
       await cols.waitFor({ state: 'detached' });
       await ctx.close();
+    });
+
+    test('фильтр по дате: без времени — действует, неверная дата не снимает условие молча', async () => {
+      const { ctx, page } = await context(w.width, w.height);
+      const made: string[] = [];
+      try {
+        for (const [title, start_at] of [['Ранняя дата', '2031-01-05T09:00:00Z'], ['Поздняя дата', '2031-01-15T09:00:00Z']]) {
+          made.push(await stand.db.create('deal', { title, responsible: stand.db.e.ivanov, stage: 'new', start_at }));
+        }
+        const shell = await enter(page, 'ivanov', '/o/deal');
+        await allRecords(shell);
+        const early = shell.getByRole('cell', { name: /Ранняя дата/ });
+        const late = shell.getByRole('cell', { name: /Поздняя дата/ });
+        await early.waitFor();
+        await shell.getByRole('button', { name: 'Фильтр', exact: true }).click();
+        const pop = shell.getByRole('dialog', { name: 'Фильтр' });
+        await pop.getByRole('combobox', { name: 'Поле' }).click();
+        await shell.getByRole('option', { name: 'Начало', exact: true }).click();
+        await pop.getByRole('combobox', { name: 'Условие' }).click();
+        await shell.getByRole('option', { name: /^не меньше$/i }).click();
+        const date = pop.locator('.y-datetime > input');
+        const find = pop.getByRole('button', { name: 'Найти' });
+        const wrong = pop.getByText('Введите существующую дату в формате ДД.ММ.ГГГГ');
+
+        await date.fill('31.02.2031');
+        await find.click();
+        await wrong.waitFor();
+        assert.equal(await pop.count(), 1, 'окно фильтра не закрылось');
+        await date.fill('10.01.2031 24:10');
+        await find.click();
+        await pop.getByText('Введите время в формате ЧЧ:ММ от 00:00 до 23:59').waitFor();
+        // Условию «пусто» дата не нужна — ошибка уходит вместе с полем.
+        await pop.getByRole('combobox', { name: 'Условие' }).click();
+        await shell.getByRole('option', { name: /^пусто$/i }).click();
+        await date.waitFor({ state: 'detached' });
+        assert.equal(await pop.locator('.err').count(), 0);
+        await pop.getByRole('combobox', { name: 'Условие' }).click();
+        await shell.getByRole('option', { name: /^не меньше$/i }).click();
+
+        // Календарь открыт, день выбран, но не применён; «Найти» — с клавиатуры.
+        await pop.getByRole('button', { name: 'Открыть календарь' }).click();
+        await shell.locator('.y-calendar .y-calendar__day').first().click();
+        await find.press('Enter');
+        await shell.getByText('Примените дату в календаре или закройте его').waitFor();
+        assert.equal(await pop.count(), 1);
+        await page.keyboard.press('Escape');
+        await shell.locator('.y-calendar').waitFor({ state: 'detached' });
+
+        await date.fill('10.01.2031');
+        await find.click();
+        await early.waitFor({ state: 'detached' });
+        await late.waitFor();
+        await shell.getByRole('button', { name: 'Фильтр', exact: true }).click();
+        assert.equal(await date.inputValue(), '10.01.2031 12:00');
+      } finally {
+        await ctx.close();
+        for (const id of made) await stand.db.call('DELETE', '/records/' + id, { cookie: stand.admin });
+      }
     });
 
     test('колонки: общий вид ядра «Колонки по умолчанию» — колонки «Всех записей»; свои — запоминаются (в «Всех записях» и в своём виде)', async () => {

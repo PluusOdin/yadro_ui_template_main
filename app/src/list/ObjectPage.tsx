@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ApiError, call, errorText, type ListOut, type RecordOut } from '../api/client.ts';
 import { liveFields, SORTABLE, type FieldM, type ObjectM } from '../api/model.ts';
 import { RecordDrawer } from '../record/RecordDrawer.tsx';
+import { datesReady } from '../record/dates.ts';
 import { Editor, Show, empty, type Refs } from '../record/values.tsx';
 import { setQuery, useRoute } from '../router.ts';
 import { Layout } from '../shell/Layout.tsx';
@@ -611,6 +612,8 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
 
   const apply = (e?: { preventDefault(): void }) => {
     e?.preventDefault();
+    // Неверная дата не становится условием, а без условия в списке были бы все записи — окно остаётся открытым.
+    if (!datesReady(pop.current, app.toast)) return;
     const out: Cond[] = [...kept];
     for (const r of rows) {
       const f = fields.find((x) => x.id === r.field);
@@ -663,6 +666,11 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
       return <input className="y-input" aria-label="Значение" placeholder="Значение" inputMode={f.type === 'number' ? 'decimal' : undefined} value={typeof r.value === 'string' ? r.value : ''} onChange={(e) => setVal(i, e.target.value || null)} />;
     }
     const single: FieldM = { ...f, multiple: false, required: false };
+    // recordDate — как в карточке: дата без времени принимается, неверная — с ошибкой под полем. Обёртка — ячейка строки:
+    // подсказку с ошибкой kit.js ставит рядом с полем. key — у другого поля ввод начинается заново.
+    if (f.type === 'datetime') {
+      return <div key={f.id}><Editor recordDate f={single} v={r.value} set={(v) => setVal(i, v)} refs={refs} setRefs={(next) => setRefs((c) => ({ ...c, ...next }))} model={app.model} /></div>;
+    }
     return <Editor f={single} v={r.value} set={(v) => setVal(i, v)} refs={refs} setRefs={(next) => setRefs((c) => ({ ...c, ...next }))} model={app.model} />;
   };
 

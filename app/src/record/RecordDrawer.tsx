@@ -8,6 +8,7 @@ import { linkTargets, liveFields, type FieldM, type ObjectM } from '../api/model
 import { linkProps, navigate, setQuery } from '../router.ts';
 import { useApp } from '../state.tsx';
 import { fmtMoment } from '../time.ts';
+import { datesReady } from './dates.ts';
 import { Editor, Show, empty, type Refs } from './values.tsx';
 
 type Rec = RecordOut & { refs: Refs };
@@ -66,20 +67,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
   const asked = query.get('tab');
   const tab: Tab = asked === 'related' || asked === 'history' ? asked : 'fields';
   const bodyRef = useRef<HTMLDivElement>(null);
-  const datesValid = () => {
-    const bad = bodyRef.current?.querySelector<HTMLInputElement>('.y-datetime > input:invalid');
-    if (bad) {
-      bad.focus();
-      bad.scrollIntoView({ block: 'center' });
-      return false;
-    }
-    // С клавиатуры кнопку можно нажать без pointerdown, пока календарь ещё открыт.
-    if (bodyRef.current?.querySelector('.y-datetime[aria-expanded="true"]')) {
-      app.toast('Примените дату в календаре или закройте его', true);
-      return false;
-    }
-    return true;
-  };
+  const datesValid = () => datesReady(bodyRef.current, app.toast);
   const setTab = (t: Tab) => { if (datesValid()) setQuery({ tab: t === 'fields' ? null : t }); };
   const [buttons, setButtons] = useState<Button[]>([]);
   const [gone, setGone] = useState<string | null>(null);
