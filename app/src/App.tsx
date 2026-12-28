@@ -39,7 +39,7 @@ function Home() {
   const { me, apps, appsLoaded } = useApp();
   const chats = chatsApp(apps);
   const withScreens = apps.filter((a) => a.status === 'active' && a.code !== 'main' && a.menu.length > 0 && a.code !== chats?.app.code);
-  const firstEntry = withScreens.map((a) => [a, screensOf(a, apps)[0]] as const).find(([, s]) => s);
+  const firstEntry = withScreens.flatMap(a=>screensOf(a,apps).map(m=>[a,m] as const)).sort((x,y)=>(x[1].menuRank??Infinity)-(y[1].menuRank??Infinity))[0];
   const target = firstEntry?.[1] ? screenPath(firstEntry[0].code, firstEntry[1]) : null;
   const { path } = useRoute();
 

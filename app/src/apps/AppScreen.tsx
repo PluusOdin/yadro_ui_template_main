@@ -1,6 +1,7 @@
 // Экран приложения внутри шаблона (06-ui-shell.md, Ин-67…Ин-69): вложенная рамка и всё хозяйство по Ин-13 — через
 // библиотеку моста (mountScreen). Шаблон — хозяин экрана: переходы экрана (navigate, open) идут в адресную строку,
 // внутренний путь экрана (yadro.path) — шаг истории /a/<код>/<файл>#<путь>, «Назад» внутри экрана — setPath.
+import {denied} from './access.ts';
 import type { MountedScreen } from '/core/yadro.js';
 import { useEffect, useRef, useState } from 'react';
 import { shell } from '../bridge.ts';
@@ -41,6 +42,7 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
   // Режим — по адресу открытия: внутренние переходы экрана (yadro.path) и «Назад» его не меняют;
   // крошки и заголовок — по текущему hash, чтобы обновлялись при переходах между пунктами одного приложения.
   const [first, setFirst] = useState(hash);
+  const blocked=denied(a,file,hash);
   const modeItem = a ? screenItem(a, file, first) : undefined;
   const item = a ? screenItem(a, file, hash) : undefined;
   // Встроенные разделы настроек могут отсутствовать в видимом меню.
@@ -58,7 +60,7 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
   useEffect(() => {
     const el = box.current;
     // До списка приложений режим неизвестен: рамку не создаём, чтобы не пересоздавать её с другим режимом.
-    if (!el || !app.appsLoaded) return;
+    if (blocked || !el || !app.appsLoaded) return;
     setErr(null);
     shown.current = hash;
     let m: MountedScreen;
@@ -111,7 +113,7 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
       screen.current = null;
     };
     // mode — в зависимостях: переход к пункту с другим режимом пересоздаёт рамку.
-  }, [code, file, mode, app.appsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [code, file, mode, app.appsLoaded,blocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (code !== 'booking' || mode !== 'fill') return;
@@ -142,8 +144,9 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
     : undefined;
   return (
     <Layout onDrawerDismiss={dismiss} expanded={expanded && !err && code === 'booking'} crumbs={crumbs} fill={mode === 'fill'} bare={mode === 'fill'} nochrome={mode === 'fill' && mobileBack && !err} openTick={openTick}>
+      {blocked && <div className="note warn" role="alert">Нет доступа к разделу</div>}
       {err && <div className="note warn" role="alert">{err}</div>}
-      <div ref={box} className={`screen${mode === 'fill' ? ' fill' : ''}`} hidden={!!err} />
+      <div ref={box} className={`screen${mode === 'fill' ? ' fill' : ''}`} hidden={blocked||!!err} />
     </Layout>
   );
 }

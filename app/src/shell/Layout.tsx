@@ -62,7 +62,19 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
   );
   // В меню — только активные приложения со своими экранами; приложение чатов живёт во вкладке «Чаты».
   const chatsCode = chatsApp(apps)?.app.code;
+  const showChats = !apps.some(a=>a.code==="chats" && !a.menu.length && (a.deniedPaths?.length || a.hiddenScreens?.length));
   const withScreens = apps.filter((a) => a.status === 'active' && a.code !== 'main' && a.menu.length > 0 && a.code !== chatsCode);
+  const entries=withScreens.flatMap(a=>{
+    const items=screensOf(a,apps);
+    const active=activeScreenIndex(a.code,items,route.path,route.hash,apps);
+    return items.map((m,i)=>({a,m,active:i===active}));
+  }).sort((x,y)=>(x.m.menuRank??Infinity)-(y.m.menuRank??Infinity));
+  const groups=new Map<string,typeof entries>();
+  for(const entry of entries){
+    const group=entry.m.menuSection||entry.a.title;
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group)!.push(entry);
+  }
   const toConfig = (path: string) => (e: MouseEvent) => { e.preventDefault(); close(); void navigate(path); };
 
   return (
@@ -71,20 +83,15 @@ export function Layout({ crumbs, actions, children, fill, bare, nochrome, openTi
         <div className="sw">
           <div className="seg" role="tablist" aria-label="Меню или чаты">
             <button role="tab" aria-selected={!chats} className={chats ? '' : 'on'} onClick={() => { if (chats) void navigate('/'); }}>Меню</button>
-            <button role="tab" aria-selected={chats} className={chats ? 'on' : ''} onClick={() => { if (!chats) void navigate('/chats'); }}>Чаты</button>
+            {showChats&&<button role="tab" aria-selected={chats} className={chats ? 'on' : ''} onClick={() => { if (!chats) void navigate('/chats'); }}>Чаты</button>}
           </div>
           {/* «Настройка» — у всех: без флажков в ней только «Аккаунт» (Ин-106). */}
           <a className="gear" href="/config_core" title="Настройки" aria-label="Настройки" onClick={toConfig('/config_core')}><Settings /></a>
         </div>
         {chats ? <ChatList onPick={close} /> : (
           <nav className="side-nav" aria-label="Разделы">
-            {withScreens.map((a) => {
-              const items = screensOf(a, apps);
-              if (!items.length) return null;
-              const activeIdx = activeScreenIndex(a.code, items, route.path, route.hash, apps);
-              return section(`app:${a.code}`, a.title, activeIdx >= 0 || withScreens.length === 1, items.map((m, idx) =>
-                nav(screenPath(a.code, m), <ScreenIcon app={a.code} icon={m.icon} />, m.title, idx === activeIdx, `${a.code}:${idx}:${m.path}`)));
-            })}
+            {[...groups].map(([name,rows])=>section('group:'+name,name,rows.some(x=>x.active)||groups.size===1,
+              rows.map(({a,m,active})=>nav(screenPath(a.code,m),<ScreenIcon app={a.code} icon={m.icon}/>,m.title,active))))}
             {app.appsLoaded && !withScreens.length && <div className="side-empty">Здесь появятся интерфейсы приложений, когда их установят.</div>}
           </nav>
         )}
