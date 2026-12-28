@@ -33,6 +33,8 @@ function screenItem(a: AppMenu, file: string, hash: string): MenuItem | undefine
   return own.find((m) => !split(m.path).h) ?? own[0];
 }
 
+const drawerApps = new Set(["booking","crm","marketing","docs","comm"]);
+
 export function AppScreen({ code, file, hash }: { code: string; file: string; hash: string }) {
   const app = useApp();
   const a = app.apps.find((x) => x.code === code);
@@ -41,11 +43,15 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
   const [first, setFirst] = useState(hash);
   const modeItem = a ? screenItem(a, file, first) : undefined;
   const item = a ? screenItem(a, file, hash) : undefined;
-  const mode = modeItem?.mode === 'fill' ? 'fill' : 'auto';
+  // Встроенные разделы настроек могут отсутствовать в видимом меню.
+  const fullEntry = (code === 'comm' || code === 'msgplus') && (!file || file === 'index.html');
+  const mode = fullEntry || modeItem?.mode === 'fill' ? 'fill' : 'auto';
   const box = useRef<HTMLDivElement>(null);
   const screen = useRef<MountedScreen | null>(null);
   const shown = useRef(hash);
   const [err, setErr] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [openTick, setOpenTick] = useState(0);
   const { toast } = app;
 
@@ -70,16 +76,60 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
       return;
     }
     screen.current = m;
-    return () => { m.destroy(); screen.current = null; };
+    // Только основные рамки приложений из drawerApps. Слайдеры и другие приложения меню не меняют.
+    const sendWidth = () => {
+      m.frame.contentWindow?.postMessage({ type: `main.${code}.viewport`, width: window.innerWidth }, '*');
+    };
+    const handleView = (event: MessageEvent) => {
+      const child = m.frame.contentWindow;
+      if (!child || event.source !== child) return;
+      if (event.data === `${code}.viewport.request`) sendWidth();
+      else if (code !== 'booking') {
+        if (event.data === `${code}.drawer.open`) setDrawer(true);
+        if (event.data === `${code}.drawer.closed` || event.data === `${code}.view.ready`) setDrawer(false);
+      }
+      else if (event.data === 'booking.view.expand') setExpanded(true);
+      else if (event.data === 'booking.view.restore') setExpanded(false);
+      else if (event.data === 'booking.drawer.open') setDrawer(true);
+      else if (event.data === 'booking.drawer.closed') setDrawer(false);
+      else if (event.data === 'booking.view.ready') {
+        setDrawer(false);
+        setExpanded(false);
+        child.postMessage('main.view.normal', '*');
+      }
+    };
+    if (drawerApps.has(code) && mode === 'fill') {
+      window.addEventListener('message', handleView);
+      window.addEventListener('resize', sendWidth);
+    }
+    return () => {
+      window.removeEventListener('message', handleView);
+      window.removeEventListener('resize', sendWidth);
+      setDrawer(false);
+      setExpanded(false);
+      m.destroy();
+      screen.current = null;
+    };
     // mode — в зависимостях: переход к пункту с другим режимом пересоздаёт рамку.
   }, [code, file, mode, app.appsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (code !== 'booking' || mode !== 'fill') return;
+    screen.current?.frame.contentWindow?.postMessage(expanded ? 'main.view.expanded' : 'main.view.normal', '*');
+    if (!expanded) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setExpanded(false);
+    };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [expanded, code, mode]);
 
   // «Назад»/«Вперёд» на шаг внутри того же экрана (Ин-68).
   useEffect(() => {
     if (!screen.current || hash === shown.current) return;
     // Переход снаружи (меню, «Назад») к пункту того же файла с другим режимом — рамка пересоздаётся с его режимом.
     const next = a ? screenItem(a, file, hash) : undefined;
-    if ((next?.mode === 'fill' ? 'fill' : 'auto') !== mode) { setFirst(hash); return; }
+    if ((fullEntry || next?.mode === 'fill' ? 'fill' : 'auto') !== mode) { setFirst(hash); return; }
     shown.current = hash;
     screen.current.setPath(hash || '/');
   }, [hash]);
@@ -87,8 +137,11 @@ export function AppScreen({ code, file, hash }: { code: string; file: string; ha
   const crumbs = [{ title: a?.title ?? code }, ...(item && item.title !== a?.title ? [{ title: item.title }] : [])];
   // Подсказка ui.mobileBack (Пр-79): приложение само рисует «←» в .y-page-header на телефоне — Main не дублирует шапку.
   const mobileBack = (a?.ui as { mobileBack?: boolean } | null | undefined)?.mobileBack === true;
+  const dismiss = drawer && !err && drawerApps.has(code) && mode === 'fill'
+    ? () => screen.current?.frame.contentWindow?.postMessage('main.drawer.dismiss', '*')
+    : undefined;
   return (
-    <Layout crumbs={crumbs} fill={mode === 'fill'} bare={mode === 'fill'} nochrome={mode === 'fill' && mobileBack && !err} openTick={openTick}>
+    <Layout onDrawerDismiss={dismiss} expanded={expanded && !err && code === 'booking'} crumbs={crumbs} fill={mode === 'fill'} bare={mode === 'fill'} nochrome={mode === 'fill' && mobileBack && !err} openTick={openTick}>
       {err && <div className="note warn" role="alert">{err}</div>}
       <div ref={box} className={`screen${mode === 'fill' ? ' fill' : ''}`} hidden={!!err} />
     </Layout>

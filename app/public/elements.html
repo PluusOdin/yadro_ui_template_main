@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кит Ядра 2</title>
+<link rel="stylesheet" href="kit/tokens.css">
+<link rel="stylesheet" href="kit/kit.css">
+<script src="kit/kit.js" defer></script>
+<link rel="stylesheet" href="elements.css">
+</head>
+<body class="y-root">
+
+<div class="ds">
+  <aside class="ds-side" aria-label="Разделы">
+    <div class="ds-logo">Настройки Main</div>
+    <nav class="y-nav" id="toc"></nav>
+  </aside>
+  <div class="ds-main">
+    <header class="ds-top">
+      <div class="y-h2">Элементы интерфейса</div>
+      <span class="y-spacer"></span>
+      <div class="y-segmented" role="group" aria-label="Плотность" id="density">
+        <button class="y-segmented__item" aria-pressed="false" data-d="compact">Плотно</button>
+        <button class="y-segmented__item" aria-pressed="true" data-d="">Обычно</button>
+        <button class="y-segmented__item" aria-pressed="false" data-d="comfortable">Просторно</button>
+      </div>
+      <div class="y-segmented" role="group" aria-label="Тема" id="theme">
+        <button class="y-segmented__item" aria-pressed="true" data-t="light"><i data-i="sparkles"></i>Светлая</button>
+        <button class="y-segmented__item" aria-pressed="false" data-t="dark">Тёмная</button>
+      </div>
+    </header>
+<section class="ds-sec" id="detail" data-title="Детальная карточка">
+  <h2>Детальная карточка</h2>
+  <p class="lead">Откройте сделку, измените стадию или поля и проверьте историю. Изменения видны только здесь до перезагрузки страницы.</p>
+  <div class="y-card">
+    <div class="y-card__head"><span id="preview-name" class="y-ellipsis"></span> <span class="y-spacer"></span><button class="y-btn y-btn--primary y-btn--sm" data-y-open="#example-card">Открыть карточку</button></div>
+    <div class="y-card__body y-stack">
+      <div class="y-path" id="preview-stages" aria-label="Стадия сделки"></div>
+      <div class="y-row">Анна Иванова<span class="y-spacer"></span><strong>К оплате 4 500 ₽</strong></div>
+    </div>
+  </div>
+</section>
+<dialog class="y-drawer y-drawer--wide" id="example-card" aria-labelledby="sample-title">
+  <header class="y-drawer__head">
+    <h2 class="y-drawer__title y-ellipsis" id="sample-title">Аренда студии №104</h2>
+    <span class="y-badge y-badge--accent y-badge--dot" id="stage-label"></span>
+    <button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-y-menu="#sample-menu" aria-label="Ещё"><i data-i="more-horizontal"></i></button>
+    <template id="sample-menu"><div class="y-option" data-value="restore-sample">Вернуть исходный пример</div></template>
+    <button class="y-btn y-btn--ghost y-btn--icon" data-y-close aria-label="Закрыть"><i data-i="x"></i></button>
+  </header>
+  <div class="y-drawer__body">
+    <div class="y-path" id="sample-stages" aria-label="Изменить стадию"></div>
+    <div class="y-tabs" role="tablist">
+      <button class="y-tab" role="tab" aria-selected="true" aria-controls="sample-main">Общие</button>
+      <button class="y-tab" role="tab" aria-selected="false" aria-controls="sample-lines">Товары <span class="y-tab__count">2</span></button>
+      <button class="y-tab" role="tab" aria-selected="false" aria-controls="sample-pay">Платежи <span class="y-tab__count">1</span></button>
+      <button class="y-tab" role="tab" aria-selected="false" aria-controls="sample-docs">Документы <span class="y-tab__count">0</span></button>
+    </div>
+    <div id="sample-main" role="tabpanel">
+      <div class="y-stack">
+        <section class="y-card">
+          <div class="y-card__head">О сделке</div>
+          <div class="y-card__body y-stack">
+            <div><div class="y-muted">К оплате</div><div class="y-h2">4 500 ₽</div><div class="y-small y-muted">Сумма сделки 9 000 ₽ · Оплачено 4 500 ₽</div></div>
+            <form id="sample-form" class="y-stack">
+              <div class="y-field"><label class="y-field__label" for="sample-name">Название</label><input id="sample-name" class="y-input" required maxlength="80" pattern=".*\S.*"></div>
+              <div class="y-field"><label class="y-field__label" for="sample-owner">Ответственный</label><select class="y-select" id="sample-owner"><option>Мария Волкова</option><option>Андрей Петров</option></select></div>
+              <div class="y-field"><label class="y-field__label" for="sample-note">Комментарий</label><textarea class="y-textarea" rows="2" id="sample-note"></textarea></div>
+            </form>
+          </div>
+        </section>
+        <section class="y-card"><div class="y-card__head">Клиент</div><div class="y-card__body"><button class="y-btn y-btn--ghost" data-y-open="#sample-person"><i data-i="user"></i>Анна Иванова</button></div></section>
+      </div>
+      <section class="y-card"><div class="y-card__head">История</div><div class="y-card__body y-stack" id="sample-history" aria-live="polite"></div></section>
+    </div>
+    <div role="tabpanel" hidden id="sample-lines" class="y-table-wrap">
+      <table class="y-table"><thead><tr><th>Товар или услуга</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
+      <tbody><tr><td>Аренда зала</td><td>2</td><td>4 000 ₽</td><td>8 000 ₽</td></tr><tr><td>Свет</td><td>1</td><td>1 000 ₽</td><td>1 000 ₽</td></tr></tbody>
+      <tfoot><tr><td colspan="3">Итого</td><td>9 000 ₽</td></tr></tfoot></table>
+    </div>
+    <div role="tabpanel" hidden id="sample-pay" class="y-table-wrap">
+      <table class="y-table"><thead><tr><th>Дата</th><th>Сумма</th><th>Счёт</th><th>Статус</th></tr></thead>
+      <tbody><tr><td>24.12.2026</td><td>4 500 ₽</td><td>Карта</td><td><span class="y-badge y-badge--success y-badge--dot">Проведена</span></td></tr></tbody></table>
+    </div>
+    <div role="tabpanel" hidden id="sample-docs" class="y-empty">Документов пока нет</div>
+  </div>
+  <footer class="y-drawer__foot y-drawer__foot--left" hidden>
+    <button class="y-btn y-btn--primary" type="submit" form="sample-form">Сохранить</button>
+    <button class="y-btn y-btn--ghost" data-y-close>Отменить</button>
+    <span class="y-muted" id="sample-dirty"></span>
+  </footer>
+</dialog>
+<dialog class="y-dialog" id="sample-person" aria-label="Клиент"><div class="y-dialog__body y-stack"><strong>Анна Иванова</strong><span>anna@example.org</span></div><div class="y-dialog__foot"><button class="y-btn" data-y-close>Закрыть</button></div></dialog>
+<section class="ds-sec" id="tables" data-title="Таблица и фильтр">
+  <h2>Таблица и фильтр</h2>
+  <p class="lead">Найдите клиента или выберите статус. Стрелка раскрывает состав брони.</p>
+  <div class="y-stack">
+    <div class="y-row" style="flex-wrap:wrap">
+      <div class="y-input-group y-search"><i data-i="search"></i><input id="sample-query" class="y-input" placeholder="Поиск по таблице" aria-label="Поиск по таблице"></div>
+      <div><select id="sample-status" class="y-select" aria-label="Статус"><option value="">Все статусы</option></select></div>
+      <button id="sample-reset" class="y-btn y-btn--ghost">Сбросить</button>
+    </div>
+    <div id="sample-empty" hidden role="status">Ничего не найдено</div>
+            <div class="ds-ex" data-name="Таблица данных (с раскрытием строк)" data-cls="y-table-wrap > y-table + --compact --clickable · tr[aria-selected] · .y-table__expand · .y-tr--open · .y-tr--detail (y-expand) · y-num · y-sort · tfoot" data-why="Списки записей: шапка залипает, сортировка, выбор строк, раскрывающиеся детали строки, числа вправо, итог.">
+          <div class="y-table-wrap"><table class="y-table y-table--clickable" id="table-expand-demo"><thead><tr><th style="width:36px"></th><th style="width:36px"><input type="checkbox" class="y-check" aria-label="Выбрать все"></th><th><button class="y-sort" >Гость</button></th><th>Помещение</th><th><button class="y-sort">Заезд</button></th><th>Оплата</th><th class="y-num"><button class="y-sort">Сумма</button></th><th style="width:44px"></th></tr></thead>
+          <tbody>
+            <tr data-id="b-1"><td><button type="button" class="y-table__expand" aria-expanded="false" aria-controls="det-b1" aria-label="Подробнее: Иванова Анна"></button></td><td><input type="checkbox" class="y-check" aria-label="Выбрать"></td><td><span class="y-person"><span class="y-avatar y-avatar--sm">ИА</span>Иванова Анна</span></td><td>Купол «Сосна»</td><td>04.12.2026</td><td><span class="y-badge y-badge--success y-badge--dot">Оплачено</span></td><td class="y-num">16 500 ₽</td><td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-y-menu="#m1" aria-label="Ещё"><i data-i="more-horizontal"></i></button></td></tr>
+            <tr class="y-tr--detail" id="det-b1" hidden><td colspan="8"><dl class="y-dl"><dt>Позиции</dt><dd>Купол «Сосна», 2 ночи × 7 500 ₽ · Завтрак включён · Скидка декабря −10%</dd><dt>Комментарий</dt><dd>Просит ранний заезд к 12:00</dd></dl></td></tr>
+            <tr data-id="b-2" aria-selected="true"><td><button type="button" class="y-table__expand" aria-expanded="true" aria-controls="det-b2" aria-label="Подробнее: Семья Смирновых"></button></td><td><input type="checkbox" class="y-check" checked aria-label="Выбрать"></td><td><span class="y-person"><span class="y-avatar y-avatar--sm">СС</span>Семья Смирновых</span></td><td>Купол «Ель»</td><td>05.12.2026</td><td><span class="y-badge y-badge--danger y-badge--dot">Не оплачено</span></td><td class="y-num">21 750 ₽</td><td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-y-menu="#m1" aria-label="Ещё"><i data-i="more-horizontal"></i></button></td></tr>
+            <tr class="y-tr--detail" id="det-b2"><td colspan="8"><dl class="y-dl"><dt>Позиции</dt><dd>Купол «Ель», 3 ночи × 7 250 ₽</dd><dt>Срок оплаты</dt><dd>До 05.12.2026, 12:00</dd></dl></td></tr>
+            <tr data-id="b-3"><td><button type="button" class="y-table__expand" aria-expanded="false" aria-controls="det-b3" aria-label="Подробнее: Лебедевы"></button></td><td><input type="checkbox" class="y-check" aria-label="Выбрать"></td><td><span class="y-person"><span class="y-avatar y-avatar--sm">Л</span>Лебедевы</span></td><td>Шале «Лес»</td><td>06.12.2026</td><td><span class="y-badge y-badge--success y-badge--dot">Оплачено</span></td><td class="y-num">66 300 ₽</td><td><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-y-menu="#m1" aria-label="Ещё"><i data-i="more-horizontal"></i></button></td></tr>
+            <tr class="y-tr--detail" id="det-b3" hidden><td colspan="8"><dl class="y-dl"><dt>Позиции</dt><dd>Шале «Лес», 4 ночи · Баня 2 часа</dd></dl></td></tr>
+          </tbody>
+          <tfoot><tr><td></td><td></td><td colspan="4">Итого, 3 брони</td><td class="y-num">104 550 ₽</td><td></td></tr></tfoot></table></div>
+        </div>
+
+  </div>
+</section>
+    <section class="ds-sec" id="actions" data-title="Действия">
+      <h2>Действия</h2>
+      <p class="lead">Кнопки, группы, сегменты, меню.</p>
+      <div class="ds-grid">
+        <div class="ds-ex" data-name="Кнопка" data-cls="y-btn + --primary --danger --danger-solid --ghost --link --sm --lg --icon --block" data-why="Действие. Основная — одна на экран.">
+          <div class="y-row"><button class="y-btn y-btn--primary"><i data-i="plus"></i>Создать</button><button class="y-btn">Обычная</button><button class="y-btn y-btn--ghost">Прозрачная</button><button class="y-btn y-btn--link">Ссылка</button></div>
+          <div class="y-row"><button class="y-btn y-btn--danger"><i data-i="trash-2"></i>Удалить</button><button class="y-btn y-btn--danger-solid">Удалить навсегда</button></div>
+          <div class="y-row"><button class="y-btn y-btn--sm">Маленькая</button><button class="y-btn">Обычная</button><button class="y-btn y-btn--lg">Крупная</button></div>
+          <div class="y-row"><button class="y-btn y-btn--icon" aria-label="Изменить" data-y-tip="Изменить"><i data-i="pencil"></i></button><button class="y-btn y-btn--icon y-btn--ghost" aria-label="Ещё" data-y-tip="Ещё"><i data-i="more-horizontal"></i></button>
+            <button class="y-btn y-btn--primary" aria-busy="true">Сохранить</button><button class="y-btn" disabled>Выключена</button></div>
+        </div>
+        <div class="ds-ex" data-name="Группа кнопок" data-cls="y-btn-group" data-why="Связанные действия одной полосой.">
+          <div class="y-btn-group"><button class="y-btn"><i data-i="chevron-left"></i></button><button class="y-btn">Сегодня</button><button class="y-btn"><i data-i="chevron-right"></i></button></div>
+        </div>
+        <div class="ds-ex" data-name="Сегменты" data-cls="y-segmented + __item [aria-pressed]" data-why="Выбор одного вида из 2–5: Меню | Чаты, День | Неделя | Месяц.">
+          <div class="y-segmented" role="group"><button class="y-segmented__item" aria-pressed="false">День</button><button class="y-segmented__item" aria-pressed="true">Неделя</button><button class="y-segmented__item" aria-pressed="false">Месяц</button></div>
+          <div class="y-segmented" role="group"><button class="y-segmented__item" aria-pressed="true"><i data-i="list"></i>Список</button><button class="y-segmented__item" aria-pressed="false"><i data-i="kanban"></i>Канбан</button><button class="y-segmented__item" aria-pressed="false"><i data-i="calendar-range"></i>Шахматка</button></div>
+        </div>
+        <div class="ds-ex" data-name="Меню действий" data-cls="[data-y-menu] + template > y-option · y-option--danger · y-listbox__sep" data-why="Список действий по кнопке «…». Событие y-menu на кнопке: e.detail — строка value выбранного пункта.">
+          <div class="y-row"><button class="y-btn" data-y-menu="#m1">Действия<i data-i="chevron-down"></i></button><button class="y-btn y-btn--icon y-btn--ghost" data-y-menu="#m1" aria-label="Ещё"><i data-i="more-horizontal"></i></button></div>
+          <template id="m1"><div class="y-option" data-value="edit"><svg class="y-icon"><use href="#i-pencil"/></svg>Изменить</div><div class="y-option" data-value="copy" data-hint="Ctrl+D"><svg class="y-icon"><use href="#i-copy"/></svg>Копировать</div><div class="y-option" data-value="link"><svg class="y-icon"><use href="#i-link"/></svg>Скопировать ссылку</div><hr><div class="y-option y-option--danger" data-value="del"><svg class="y-icon"><use href="#i-trash-2"/></svg>Удалить</div></template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 3. Ввод ═══ -->
+    <section class="ds-sec" id="inputs" data-title="Ввод данных">
+      <h2>Ввод данных</h2>
+      <p class="lead">Все поля одной высоты (36 px в обычной плотности), одной рамки и фокуса. Системных окон нет: список, календарь и время — свои.</p>
+      <div class="ds-grid">
+        <div class="ds-ex" data-name="Поле ввода" data-cls="y-input · y-input--sm · y-input-group (+ иконка, __end, __suffix)" data-why="Строка, число, телефон, e-mail.">
+          <input class="y-input" placeholder="Название">
+          <div class="y-input-group"><svg class="y-icon"><use href="#i-phone"/></svg><input class="y-input" value="+7 900 123-45-67"></div>
+          <div class="y-input-group"><input class="y-input" value="7500" inputmode="numeric"><span class="y-input-group__suffix">₽ / ночь</span></div>
+          <input class="y-input" value="Ошибка" aria-invalid="true"><input class="y-input" value="Выключено" disabled>
+        </div>
+        <div class="ds-ex" data-name="Список выбора" data-cls="select.y-select (+ data-placeholder, optgroup, multiple, disabled)" data-why="Выбор одного из списка. Вариантов больше 7 — появляется поиск. Свой вид окна в светлой и тёмной теме.">
+          <select class="y-select" aria-label="Период"><option>2 недели</option><option>Месяц</option><option>Квартал</option></select>
+          <select class="y-select" aria-label="Источник" data-placeholder="Источник брони"><option value="" hidden></option><optgroup label="Онлайн"><option>Сайт</option><option>Авито</option><option>Островок</option><option>Яндекс Путешествия</option></optgroup><optgroup label="Офлайн"><option>Звонок</option><option>Мессенджер</option><option>Повторный гость</option><option>Партнёр</option></optgroup></select>
+          <select class="y-select" aria-label="Ошибка" aria-invalid="true"><option>Не выбрано</option></select>
+          <select class="y-select" id="sel-disabled" aria-label="Выключенный список" disabled><option>Только чтение</option></select>
+        </div>
+        <div class="ds-ex" data-name="Поиск в списке и кнопка-триггер" data-cls="select.y-select[data-search=always] · [data-search-async] (y-search) · .y-select--trigger[data-trigger]" data-why="Постоянный поиск (даже для 3 пунктов), серверный поиск с загрузкой и компактный триггер выбора.">
+          <select class="y-select" id="sel-always" data-search="always" aria-label="С постоянным поиском"><option value="rub">Рубль (₽)</option><option value="usd">Доллар ($)</option><option value="eur">Евро (€)</option></select>
+          <select class="y-select" id="sel-async" data-search-async data-placeholder="Найти клиента на сервере…" aria-label="Серверный поиск"><option value="" hidden></option></select>
+          <div class="y-row">
+            <select class="y-select y-select--trigger" id="sel-trigger" data-trigger="Добавить поле" data-icon="plus" data-search="always" aria-label="Добавить поле"><option value="" hidden></option><option value="phone">Телефон</option><option value="email">E-mail</option><option value="comment">Комментарий</option><option value="source">Источник</option></select>
+          </div>
+        </div>
+        <div class="ds-ex" data-name="Несколько из списка" data-cls="select.y-select[multiple] (+ option[data-href] → .y-tag--link, y-open)" data-why="Выбранное — тегами внутри поля. С data-href тег кликабельный (событие y-open), крестик удаляет отдельно.">
+          <select class="y-select" multiple aria-label="Помещения" data-placeholder="Помещения"><option selected>Купол «Сосна»</option><option selected>Баня</option><option>Купол «Ель»</option><option>Домик у озера</option><option>Шале «Лес»</option></select>
+          <select class="y-select" id="sel-links" multiple aria-label="Связанные клиенты" data-placeholder="Выберите клиентов"><option value="c1" data-href="#client-1" selected>Иванова Анна</option><option value="c2" data-href="#client-2" selected>Петров Олег</option><option value="c3" data-href="#client-3">Ким Мария</option></select>
+        </div>
+        <div class="ds-ex" data-name="Поиск с подсказками" data-cls="input.y-input[list] + datalist" data-why="Ввод с подбором: гость, компания, адрес. Можно ввести своё.">
+          <input class="y-input" list="dl1" placeholder="Гость">
+          <datalist id="dl1"><option value="Иванова Анна" data-hint="+7 900 111-22-33"><option value="Иванов Пётр" data-hint="+7 911 222-33-44"><option value="Петров Олег"><option value="Семья Смирновых"><option value="Ким Мария"><option value="Лебедевы"></datalist>
+        </div>
+        <div class="ds-ex" data-name="Поиск" data-cls="y-input-group y-search" data-why="Поиск по списку. Крестик очищает.">
+          <div class="y-input-group y-search"><svg class="y-icon"><use href="#i-search"/></svg><input class="y-input" placeholder="Поиск: имя, телефон, e-mail" value="Иванова"></div>
+        </div>
+        <div class="ds-ex" data-name="Дата и время" data-cls="input.y-input[type=date|time|datetime-local]" data-why="Свой календарь (неделя с понедельника, выходные красным, стрелки клавиатуры) и выбор времени по шагу step.">
+          <div class="y-form__row"><input class="y-input" type="date" value="2026-12-05" aria-label="Заезд"><input class="y-input" type="time" value="14:00" step="1800" aria-label="Время"></div>
+          <input class="y-input" type="datetime-local" value="2026-12-05T18:00" aria-label="Начало">
+          <input class="y-input" type="date" aria-label="Пустая дата" placeholder="Дата рождения">
+        </div>
+        <div class="ds-ex" data-name="Многострочное поле" data-cls="y-textarea" data-why="Комментарий, описание.">
+          <textarea class="y-textarea" placeholder="Комментарий к брони"></textarea>
+        </div>
+        <div class="ds-ex" data-name="Флажок, радио, переключатель" data-cls="y-check · y-radio · y-switch · y-choice (+ __hint)" data-why="Флажок — согласие или выбор нескольких; радио — один из немногих; переключатель — включить сразу, без «Сохранить».">
+          <label class="y-choice"><input type="checkbox" class="y-check" checked><span>Завтрак включён<span class="y-choice__hint">Добавится строкой в бронь</span></span></label>
+          <label class="y-choice"><input type="checkbox" class="y-check" id="ind"><span>Частично выбрано</span></label>
+          <div class="y-row"><label class="y-choice"><input type="radio" class="y-radio" name="r" checked>Сутки</label><label class="y-choice"><input type="radio" class="y-radio" name="r">Часы</label><label class="y-choice"><input type="radio" class="y-radio" name="r" disabled>Недоступно</label></div>
+          <label class="y-choice"><input type="checkbox" class="y-switch" checked>Принимать брони онлайн</label>
+        </div>
+        <div class="ds-ex" data-name="Ползунок, число и диапазон полей" data-cls="input.y-range · y-stepper · div.y-range > y-input + __sep + y-input" data-why="Значение ползунком; число кнопками; пара полей «от — до» или время суток в одну строку.">
+          <input type="range" class="y-range" min="0" max="100" value="30" aria-label="Скидка">
+          <div class="y-stepper"><button type="button" aria-label="Меньше" data-example="down">−</button><input class="y-input" type="number" value="2" min="1" aria-label="Гостей"><button type="button" aria-label="Больше" data-example="up">+</button></div>
+          <div class="y-range"><input class="y-input" inputmode="numeric" placeholder="От" value="5 000" aria-label="Сумма от"><span class="y-range__sep">—</span><input class="y-input" inputmode="numeric" placeholder="До" value="25 000" aria-label="Сумма до"></div>
+          <div class="y-range"><input class="y-input" type="time" value="09:00" aria-label="Время с"><span class="y-range__sep">—</span><input class="y-input" type="time" value="18:00" aria-label="Время по"></div>
+        </div>
+        <div class="ds-ex" data-name="Загрузка файлов" data-cls="y-dropzone · y-file (+ __name __size)" data-why="Перетащить или выбрать файл; список загруженных.">
+          <label class="y-dropzone"><svg class="y-icon y-icon--lg"><use href="#i-upload"/></svg><span><b>Перетащите файлы</b> или нажмите, чтобы выбрать</span><span class="y-small">PDF, JPG, PNG до 20 МБ</span><input type="file" multiple></label>
+          <div class="y-file"><svg class="y-icon"><use href="#i-file-text"/></svg><span class="y-file__name">Договор_Иванова.pdf</span><span class="y-file__size">240 КБ</span><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" aria-label="Удалить"><i data-i="x"></i></button></div>
+        </div>
+        <div class="ds-ex" data-name="Поле формы" data-cls="y-field + __label[data-required] __hint __error · y-fieldset · y-form + __row __actions" data-why="Подпись над полем, подсказка или ошибка под ним.">
+          <div class="y-field"><label class="y-field__label" data-required>Название</label><input class="y-input" value="Купол «Сосна»"><span class="y-field__hint">Видят гости на сайте</span></div>
+          <div class="y-field"><label class="y-field__label">Цена за ночь</label><input class="y-input" value="-5" aria-invalid="true"><span class="y-field__error">Цена не может быть меньше нуля</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 4. Навигация ═══ -->
+    <section class="ds-sec" id="nav" data-title="Навигация">
+      <h2>Навигация</h2>
+      <div class="ds-grid">
+        <div class="ds-ex" data-name="Вкладки" data-cls="y-tabs[role=tablist] + y-tab · __count · y-tabs--pills" data-why="Разделы одной записи или экрана.">
+          <div class="y-tabs" role="tablist"><button class="y-tab" role="tab" aria-selected="true">Основное</button><button class="y-tab" role="tab" aria-selected="false">Позиции <span class="y-tab__count">4</span></button><button class="y-tab" role="tab" aria-selected="false">История</button></div>
+          <div class="y-tabs y-tabs--pills" role="tablist"><button class="y-tab" role="tab" aria-selected="true">Все</button><button class="y-tab" role="tab" aria-selected="false">Мои</button><button class="y-tab" role="tab" aria-selected="false">Просроченные</button></div>
+        </div>
+        <div class="ds-ex" data-name="Путь по разделам" data-cls="y-breadcrumbs + __sep · [aria-current]" data-why="Где я и как вернуться.">
+          <nav class="y-breadcrumbs"><a href="#">Глэмпинг</a><span class="y-breadcrumbs__sep">/</span><a href="#">Брони</a><span class="y-breadcrumbs__sep">/</span><span aria-current="page">Иванова Анна</span></nav>
+        </div>
+        <div class="ds-ex" data-name="Страницы списка" data-cls="y-pagination + __page[aria-current] __info" data-why="Длинные списки по страницам.">
+          <div class="y-pagination"><span class="y-pagination__info">1–50 из 412</span><button class="y-pagination__page" aria-label="Назад">‹</button><button class="y-pagination__page" aria-current="page">1</button><button class="y-pagination__page">2</button><button class="y-pagination__page">3</button><span class="y-muted">…</span><button class="y-pagination__page">9</button><button class="y-pagination__page" aria-label="Вперёд">›</button></div>
+        </div>
+        <div class="ds-ex" data-name="Боковое меню" data-cls="y-nav + __item[aria-current] __group __count" data-why="Разделы интерфейса и приложений.">
+          <nav class="y-nav" style="max-width:240px"><div class="y-nav__group">Глэмпинг</div><a class="y-nav__item" aria-current="page" href="#"><svg><use href="#i-calendar-range"/></svg>Шахматка</a><a class="y-nav__item" href="#"><svg><use href="#i-house"/></svg>Помещения<span class="y-nav__count">6</span></a><a class="y-nav__item" href="#"><svg><use href="#i-percent"/></svg>Наценки и скидки</a></nav>
+        </div>
+        <div class="ds-ex" data-name="Шаги мастера" data-cls="y-steps + __item[data-done][aria-current=step]" data-why="Пошаговое заполнение: установка, импорт, подключение.">
+          <ol class="y-steps"><li class="y-steps__item" data-done>Файл</li><li class="y-steps__item" aria-current="step">Поля</li><li class="y-steps__item">Проверка</li></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 5. Отображение ═══ -->
+    <section class="ds-sec" id="display" data-title="Данные">
+      <h2>Отображение данных</h2>
+      <div class="ds-grid">
+        <div class="ds-ex" data-name="Метка статуса" data-cls="y-badge + --accent --success --warning --danger --info --discovery --dot --plain --solid · y-count" data-why="Состояние записи. Цвет = смысл, не украшение.">
+          <div class="y-row"><span class="y-badge">Черновик</span><span class="y-badge y-badge--accent">В работе</span><span class="y-badge y-badge--success y-badge--dot">Оплачено</span><span class="y-badge y-badge--warning y-badge--dot">Предоплата</span><span class="y-badge y-badge--danger y-badge--dot">Не оплачено</span><span class="y-badge y-badge--info">Новая</span><span class="y-badge y-badge--discovery">ИИ</span></div>
+          <div class="y-row"><span class="y-badge y-badge--solid">12</span><span class="y-count">3</span><span class="y-badge y-badge--plain y-badge--dot y-badge--success">Онлайн</span></div>
+        </div>
+        <div class="ds-ex" data-name="Тег" data-cls="y-tag[data-c=1..8] + __x (y-tag-remove) · y-tag--link[data-href] (y-open)" data-why="Метки и ссылки. Самостоятельный .y-tag__x кидает y-tag-remove {value}; клик по .y-tag--link кидает y-open.">
+          <div class="y-row" id="tags-demo"><span class="y-tag">VIP</span><span class="y-tag" data-c="2">Повторный</span><span class="y-tag" data-c="3">С собакой</span><span class="y-tag" data-c="4">Корпоратив</span><span class="y-tag" data-c="5" data-value="avito">Авито<button type="button" class="y-tag__x" aria-label="Убрать Авито">×</button></span><span class="y-tag y-tag--link" data-c="1" data-value="client-42" data-href="#client-42"><span class="y-tag__label">Иванова Анна</span><button type="button" class="y-tag__x" aria-label="Убрать Иванова Анна">×</button></span><span class="y-tag" data-c="7">Ранний заезд</span><span class="y-tag" data-c="8">Жалоба</span></div>
+        </div>
+        <div class="ds-ex" data-name="Чипы-фильтры" data-cls="y-chip[aria-pressed] + __count · --add" data-why="Быстрые фильтры над списком.">
+          <div class="y-row"><button class="y-chip" aria-pressed="true">Все <span class="y-chip__count">412</span></button><button class="y-chip" aria-pressed="false">Заезд сегодня <span class="y-chip__count">5</span></button><button class="y-chip" aria-pressed="false">Не оплачено <span class="y-chip__count">12</span></button><button class="y-chip y-chip--add"><i data-i="plus"></i>Фильтр</button></div>
+        </div>
+        <div class="ds-ex" data-name="Аватар, человек" data-cls="y-avatar + --sm --lg --square · y-avatar-group · y-person + __name __meta" data-why="Сотрудник, гость, компания.">
+          <div class="y-row"><span class="y-avatar y-avatar--sm">АП</span><span class="y-avatar">ИА</span><span class="y-avatar y-avatar--lg">ОП</span><span class="y-avatar y-avatar--square"><svg class="y-icon"><use href="#i-building-2"/></svg></span>
+            <span class="y-avatar-group"><span class="y-avatar y-avatar--sm">АП</span><span class="y-avatar y-avatar--sm" style="background:var(--y-color-success-subtle);color:var(--y-color-success-text)">КМ</span><span class="y-avatar y-avatar--sm" style="background:var(--y-color-warning-subtle);color:var(--y-color-warning-text)">+3</span></span></div>
+          <span class="y-person"><span class="y-avatar">ИА</span><span><span class="y-person__name">Иванова Анна</span><br><span class="y-person__meta">+7 900 111-22-33 · 3 брони</span></span></span>
+        </div>
+        <div class="ds-ex" data-name="Показатель" data-cls="y-kpi + __label __value __delta[data-trend=up|down]" data-why="Цифра с изменением — для дашбордов.">
+          <div class="y-grid" style="--y-grid-min:140px"><div class="y-kpi"><span class="y-kpi__label">Выручка, декабрь</span><span class="y-kpi__value">1,24 млн ₽</span><span class="y-kpi__delta" data-trend="up">12% к ноябрю</span></div><div class="y-kpi"><span class="y-kpi__label">Загрузка</span><span class="y-kpi__value">68%</span><span class="y-kpi__delta" data-trend="down">4 п.</span></div></div>
+        </div>
+        <div class="ds-ex" data-name="Карточка" data-cls="y-card + __head __body __foot · --interactive" data-why="Группа сведений; кнопка .y-btn--sm в шапке не увеличивает её высоту.">
+          <div class="y-grid" style="--y-grid-min:150px">
+            <div class="y-card"><div class="y-card__head" id="card-head-btn">Гость<span class="y-spacer"></span><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" aria-label="Изменить"><i data-i="pencil"></i></button></div><div class="y-card__body"><div class="y-small">Иванова Анна</div><div class="y-small y-muted">+7 900 111-22-33 · 3 брони</div></div></div>
+            <div class="y-card"><div class="y-card__head" id="card-head-plain">Оплата</div><div class="y-card__body"><div class="y-small"><b>16 500 ₽</b></div><div class="y-small y-muted">Оплачено полностью</div></div></div>
+          </div>
+        </div>
+        <div class="ds-ex" data-name="Сведения «поле — значение»" data-cls="y-dl" data-why="Поля записи в карточке.">
+          <dl class="y-dl"><dt>Помещение</dt><dd>Купол «Сосна»</dd><dt>Заезд</dt><dd>04.12.2026, 14:00</dd><dt>Выезд</dt><dd>06.12.2026, 12:00</dd><dt>Сумма</dt><dd><b>16 500 ₽</b></dd></dl>
+        </div>
+        <div class="ds-ex" data-name="Список строк" data-cls="y-list + __item[role=button] __main __title __meta · --plain" data-why="Короткие списки: в карточке, в шторке, в меню.">
+          <ul class="y-list"><li class="y-list__item" role="button" tabindex="0"><span class="y-avatar y-avatar--sm">ИА</span><span class="y-list__main"><div class="y-list__title">Иванова Анна</div><div class="y-list__meta">Купол «Сосна» · 4–6 дек</div></span><span class="y-badge y-badge--success">Оплачено</span></li><li class="y-list__item" role="button" tabindex="0"><span class="y-avatar y-avatar--sm">ПО</span><span class="y-list__main"><div class="y-list__title">Петров Олег</div><div class="y-list__meta">Купол «Сосна» · 7–9 дек</div></span><span class="y-badge y-badge--warning">Предоплата</span></li></ul>
+        </div>
+        <div class="ds-ex" data-name="Перетаскиваемый список" data-cls="y-list y-sortable > .y-list__item[data-id] > .y-sortable__handle · событие y-reorder {from, to, order}" data-why="Сортировка строк мышью за ручку или с клавиатуры (↑/↓ на ручке, Space/Enter — захват и отпускание).">
+          <ul class="y-list y-sortable" id="sortable-demo">
+            <li class="y-list__item y-sortable__item" data-id="name"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm y-sortable__handle" aria-label="Перетащить: Название"><svg class="y-icon"><use href="#i-grip-vertical"/></svg></button><span class="y-list__main"><span class="y-list__title">Название</span></span><span class="y-list__meta">Строка</span></li>
+            <li class="y-list__item y-sortable__item" data-id="phone"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm y-sortable__handle" aria-label="Перетащить: Телефон"><svg class="y-icon"><use href="#i-grip-vertical"/></svg></button><span class="y-list__main"><span class="y-list__title">Телефон</span></span><span class="y-list__meta">Телефон</span></li>
+            <li class="y-list__item y-sortable__item" data-id="amount"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm y-sortable__handle" aria-label="Перетащить: Сумма"><svg class="y-icon"><use href="#i-grip-vertical"/></svg></button><span class="y-list__main"><span class="y-list__title">Сумма</span></span><span class="y-list__meta">Деньги</span></li>
+            <li class="y-list__item y-sortable__item" data-id="stage"><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm y-sortable__handle" aria-label="Перетащить: Стадия"><svg class="y-icon"><use href="#i-grip-vertical"/></svg></button><span class="y-list__main"><span class="y-list__title">Стадия</span></span><span class="y-list__meta">Список</span></li>
+          </ul>
+        </div>
+        <div class="ds-ex" data-name="Раскрывающиеся блоки" data-cls="details.y-accordion__item в y-accordion + __body" data-why="Редкие настройки, частые вопросы.">
+          <div class="y-accordion"><details class="y-accordion__item" open><summary>Правила заезда</summary><div class="y-accordion__body y-muted">Заезд с 14:00, выезд до 12:00. Залог 5 000 ₽ при заселении.</div></details><details class="y-accordion__item"><summary>Отмена брони</summary><div class="y-accordion__body y-muted">Предоплата не возвращается.</div></details></div>
+        </div>
+        <div class="ds-ex" data-name="Дерево" data-cls="y-tree + __item[aria-selected] __toggle" data-why="Подразделения, папки, категории.">
+          <ul class="y-tree"><li><div class="y-tree__item"><span class="y-tree__toggle">▾</span>Компания</div><ul><li><div class="y-tree__item" aria-selected="true"><span class="y-tree__toggle"></span>Отдел продаж</div></li><li><div class="y-tree__item"><span class="y-tree__toggle">▸</span>Хозяйственная служба</div></li></ul></li></ul>
+        </div>
+        <div class="ds-ex" data-name="Лента событий" data-cls="y-timeline + __item __dot[data-tone] __dot--warning __head __time __body" data-why="История записи: кто, что, когда.">
+          <ol class="y-timeline"><li class="y-timeline__item"><span class="y-timeline__dot" data-tone="success"><svg><use href="#i-circle-check"/></svg></span><div class="y-timeline__head"><b>Оплата 16 500 ₽</b> · Касса</div><div class="y-timeline__time">сегодня, 14:12</div></li><li class="y-timeline__item"><span class="y-timeline__dot y-timeline__dot--warning"><svg><use href="#i-triangle-alert"/></svg></span><div class="y-timeline__head"><b>Истекает срок предоплаты</b></div><div class="y-timeline__time">сегодня, 10:00</div></li><li class="y-timeline__item"><span class="y-timeline__dot" data-tone="accent"><svg><use href="#i-pencil"/></svg></span><div class="y-timeline__head"><b>Андрей</b> изменил стадию: Новая → Подтверждена</div><div class="y-timeline__time">вчера, 18:40</div></li><li class="y-timeline__item"><span class="y-timeline__dot"><svg><use href="#i-plus"/></svg></span><div class="y-timeline__head">Бронь создана с сайта</div><div class="y-timeline__time">2 дек, 09:15</div></li></ol>
+        </div>
+        <div class="ds-ex" data-name="Комментарий и чат" data-cls="y-comment + __bubble __head · y-chat + __day · y-msg (--out) + __head __text __bubble __meta __quote" data-why="Обсуждение записи; переписка с гостем и с ИИ. Как в чатах main: входящее — текстом без пузыря (длинные ответы ИИ), исходящее — светлый пузырь.">
+          <div class="y-comment"><span class="y-avatar y-avatar--sm">КМ</span><div class="y-comment__bubble"><div class="y-comment__head"><b>Катя</b><span class="y-small y-muted">10:24</span></div>Гость просит ранний заезд, согласовала с хозяйкой.</div></div>
+          <div class="y-chat"><div class="y-chat__day">Сегодня</div>
+            <div class="y-msg"><div class="y-msg__head"><span class="y-avatar y-avatar--sm">ИА</span>Иванова Анна · Telegram · 12:01</div><div class="y-msg__text">Добрый день! Есть купол на выходные? Нас двое, хотим с баней в субботу вечером.</div></div>
+            <div class="y-msg y-msg--out"><div class="y-msg__bubble"><div class="y-msg__quote"><b>Иванова Анна</b><span>Есть купол на выходные?</span></div>Да, «Сосна» свободна 12–14 декабря. Баню можно на 18:00–21:00.</div><div class="y-msg__meta">12:03 · прочитано</div></div>
+            <div class="y-msg"><div class="y-msg__head"><span class="y-avatar y-avatar--sm" style="background:var(--y-color-discovery-subtle);color:var(--y-color-discovery-text)">ИИ</span>ИИ-администратор · 12:04</div><div class="y-msg__text">Подобрал вариант: купол «Сосна» с 12 по 14 декабря — 2 ночи × 7 500 ₽, наценка за выходные +20%, декабрьская скидка −10%, итого 16 500 ₽. Баня в субботу с 18:00 до 21:00 — 3 часа × 3 000 ₽ плюс вечерняя наценка 500 ₽/ч, со скидкой 9 450 ₽. Забронировать оба и выставить предоплату 30%?</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="ds-grid ds-grid--wide" style="margin-top:14px">
+      </div>
+    </section>
+
+    <!-- ═══ 6. Бизнес ═══ -->
+    <section class="ds-sec" id="business" data-title="Бизнес-элементы">
+      <h2>Бизнес-элементы</h2>
+      <p class="lead">То, чего нет в обычных наборах, но есть в каждой CRM: стадии, канбан, шахматка, календарь.</p>
+      <div class="ds-grid ds-grid--wide">
+        <div class="ds-ex" data-name="Путь стадий" data-cls="y-path + __stage[data-state=done|won|lost][aria-current=step] (+ style=--y-ps-c) · y-path-coach" data-why="Стадии сделки, как в Битрикс24 и Salesforce: пройденные, текущая, впереди; итог — успех или провал. Клик — перевести на стадию.">
+          <div class="y-path" role="list"><button class="y-path__stage" data-state="done">Новая</button><button class="y-path__stage" data-state="done">Подтверждена</button><button class="y-path__stage" aria-current="step">Предоплата</button><button class="y-path__stage">Заселение</button><button class="y-path__stage">Выезд</button><button class="y-path__stage">Завершена</button></div>
+          <div class="y-path"><button class="y-path__stage" data-state="done">Новая</button><button class="y-path__stage" data-state="done">Подтверждена</button><button class="y-path__stage" data-state="done">Предоплата</button><button class="y-path__stage" data-state="won">Успешно</button></div>
+          <div class="y-path"><button class="y-path__stage" data-state="done">Новая</button><button class="y-path__stage" data-state="lost">Отказ: дорого</button></div>
+          <div class="y-path-coach"><b>Подсказка к стадии «Предоплата»:</b> выставить счёт на 30%, срок оплаты — сутки. Без предоплаты бронь снимается автоматически.</div>
+        </div>
+        <div class="ds-ex" data-name="Канбан" data-cls="y-board > y-board__col(--y-col-c) > __head __sum · __list[data-column] > __card[data-id] (__title __meta) · __add" data-why="Сделки по стадиям. Перетаскивание мышью, с клавиатуры — Alt+← / Alt+→. Событие y-move {card, column}.">
+          <div class="y-board" id="board">
+            <div class="y-board__col" style="--y-col-c:var(--y-color-info)"><div class="y-board__head">Новая <span class="y-count" style="background:var(--y-color-bg-hover);color:var(--y-color-text-muted)">2</span><span class="y-board__sum">38 250 ₽</span></div><div class="y-board__list" data-column="new">
+              <div class="y-board__card" data-id="1"><span class="y-board__title">Семья Смирновых</span><span class="y-board__meta">Купол «Ель» · 5–8 дек</span><span class="y-board__meta"><b style="color:var(--y-color-text)">21 750 ₽</b><span class="y-spacer"></span><span class="y-avatar y-avatar--sm">АП</span></span></div>
+              <div class="y-board__card" data-id="2"><span class="y-board__title">День рождения</span><span class="y-board__meta">Беседка · 5 дек 15–19</span><span class="y-board__meta"><span class="y-tag" data-c="6">Праздник</span><span class="y-spacer"></span><b style="color:var(--y-color-text)">4 400 ₽</b></span></div></div><button class="y-board__add">+ Бронь</button></div>
+            <div class="y-board__col" style="--y-col-c:var(--y-color-warning)"><div class="y-board__head">Предоплата <span class="y-board__sum">18 900 ₽</span></div><div class="y-board__list" data-column="pre">
+              <div class="y-board__card" data-id="3"><span class="y-board__title">Петров Олег</span><span class="y-board__meta">Купол «Сосна» · 7–9 дек</span><span class="y-board__meta"><b style="color:var(--y-color-text)">13 500 ₽</b></span></div>
+              <div class="y-board__card" data-id="4"><span class="y-board__title">Лебедевы: баня</span><span class="y-board__meta">Баня · 6 дек 12–14</span><span class="y-board__meta"><b style="color:var(--y-color-text)">5 400 ₽</b></span></div></div><button class="y-board__add">+ Бронь</button></div>
+            <div class="y-board__col" style="--y-col-c:var(--y-color-success)"><div class="y-board__head">Оплачена <span class="y-board__sum">119 800 ₽</span></div><div class="y-board__list" data-column="paid">
+              <div class="y-board__card" data-id="5"><span class="y-board__title">Иванова Анна</span><span class="y-board__meta">Купол «Сосна» · 4–6 дек</span><span class="y-board__meta"><span class="y-tag">VIP</span><span class="y-spacer"></span><b style="color:var(--y-color-text)">16 500 ₽</b></span></div>
+              <div class="y-board__card" data-id="6"><span class="y-board__title">Лебедевы</span><span class="y-board__meta">Шале «Лес» · 6–10 дек</span><span class="y-board__meta"><b style="color:var(--y-color-text)">66 300 ₽</b></span></div></div><button class="y-board__add">+ Бронь</button></div>
+            <div class="y-board__col" style="--y-col-c:var(--y-color-neutral)"><div class="y-board__head">Завершена</div><div class="y-board__list" data-column="done"></div></div>
+          </div>
+        </div>
+        <div class="ds-ex" data-name="Шахматка" data-cls="y-sched > __grid > __corner __days(__day[data-weekend][data-today]) · __res · __track > __slot · __bar[data-tone]" data-why="Ресурсы × дни: помещения, мастера, машины. Полоса — бронь, цвет — состояние; пустая клетка — новая бронь.">
+          <div class="y-sched" id="sched"></div>
+        </div>
+        <div class="ds-ex" data-name="Календарь месяца" data-cls="y-month > __wd · __cell[data-out][data-today] > __num · y-event(--y-ev-c)" data-why="События и записи по дням.">
+          <div class="y-month" id="month"></div>
+        </div>
+        <div class="ds-ex" data-name="Конструктор условий" data-cls="y-cond > __row · __op (И/ИЛИ) · __group (вложенная с полоской) · __val · __actions · y-range" data-why="Условия фильтров, правил и роботов: поле, оператор, значение или диапазон «между», вложенные группы.">
+          <div class="y-cond">
+            <div class="y-cond__row">
+              <select class="y-select" aria-label="Поле 1"><option selected>Сумма</option><option>Стадия</option><option>Время заезда</option></select>
+              <select class="y-select" aria-label="Оператор 1"><option selected>между</option><option>больше</option><option>меньше</option></select>
+              <div class="y-cond__val"><div class="y-range"><input class="y-input" inputmode="numeric" value="10 000" aria-label="От"><span class="y-range__sep">—</span><input class="y-input" inputmode="numeric" value="50 000" aria-label="До"></div></div>
+              <button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" aria-label="Убрать условие"><i data-i="x"></i></button>
+            </div>
+            <div class="y-cond__op"><div class="y-segmented" role="group" aria-label="Связка"><button type="button" class="y-segmented__item" aria-pressed="true">И</button><button type="button" class="y-segmented__item" aria-pressed="false">ИЛИ</button></div></div>
+            <div class="y-cond__group">
+              <div class="y-cond__row">
+                <select class="y-select" aria-label="Поле 2"><option>Сумма</option><option selected>Стадия</option><option>Время заезда</option></select>
+                <select class="y-select" aria-label="Оператор 2"><option selected>равно</option><option>не равно</option></select>
+                <div class="y-cond__val"><select class="y-select" aria-label="Значение 2"><option selected>Подтверждена</option><option>Предоплата</option><option>Оплачена</option></select></div>
+                <button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" aria-label="Убрать условие"><i data-i="x"></i></button>
+              </div>
+              <div class="y-cond__op"><div class="y-segmented" role="group" aria-label="Связка в группе"><button type="button" class="y-segmented__item" aria-pressed="false">И</button><button type="button" class="y-segmented__item" aria-pressed="true">ИЛИ</button></div></div>
+              <div class="y-cond__row">
+                <select class="y-select" aria-label="Поле 3"><option>Сумма</option><option>Стадия</option><option selected>Время заезда</option></select>
+                <select class="y-select" aria-label="Оператор 3"><option selected>между</option></select>
+                <div class="y-cond__val"><div class="y-range"><input class="y-input" type="time" value="14:00" aria-label="С"><span class="y-range__sep">—</span><input class="y-input" type="time" value="20:00" aria-label="По"></div></div>
+                <button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" aria-label="Убрать условие"><i data-i="x"></i></button>
+              </div>
+              <div class="y-cond__actions"><button type="button" class="y-btn y-btn--sm"><i data-i="plus"></i>Условие</button></div>
+            </div>
+            <div class="y-cond__actions"><button type="button" class="y-btn y-btn--sm"><i data-i="plus"></i>Условие</button><button type="button" class="y-btn y-btn--ghost y-btn--sm"><i data-i="plus"></i>Группа</button></div>
+          </div>
+        </div>
+        <div class="ds-ex" data-name="Закреплённая плашка внизу" data-cls="y-actionbar[role=region][hidden] > __info · y-select · y-btn · y-choice · y-spacer" data-why="Действия, которые нужны только сейчас: правка карточки — «Сохранить · Отменить · Изменено: N»; выбранные строки списка — «Выбрано: N · Выберите действие · значение · Применить · Для всех», как внизу таблиц Битрикс24. Ставится последней в странице, шторке или слайдере и держится у нижнего края; когда не нужна — [hidden].">
+          <div style="height:180px;overflow:auto;border:1px solid var(--y-color-border);border-radius:var(--y-radius-md);display:flex;flex-direction:column">
+            <div class="y-stack" style="padding:var(--y-space-400);flex:1"><div class="y-field"><label class="y-field__label">Название</label><input class="y-input" value="Бронь: купол «Ель», 5–8 дек"></div><div class="y-field"><label class="y-field__label">Сумма</label><input class="y-input" value="21 750"></div><div class="y-field"><label class="y-field__label">Комментарий</label><input class="y-input" value="Поздний заезд"></div></div>
+            <div class="y-actionbar" role="region" aria-label="Несохранённые изменения"><button class="y-btn y-btn--primary" type="button"><i data-i="check"></i>Сохранить</button><button class="y-btn" type="button">Отменить</button><span class="y-actionbar__info">Изменено: <b>2</b></span></div>
+          </div>
+          <div class="y-actionbar" role="region" aria-label="Действия с выбранными" style="position:static">
+            <span class="y-actionbar__info">Выбрано: <b>3</b></span>
+            <select class="y-select" id="abAct" aria-label="Действие" data-placeholder="Выберите действие"><option value="" hidden selected>Выберите действие</option><option value="resp">Сменить ответственного</option><option value="stage">Сменить стадию</option><option value="export">Выгрузить в CSV</option><option value="trash">В корзину</option></select>
+            <span class="y-row" id="abVal" hidden><select class="y-select" aria-label="Ответственный"><option>Анна Петрова</option><option>Олег Смирнов</option></select></span>
+            <button class="y-btn y-btn--primary" type="button">Применить</button>
+            <label class="y-choice"><input class="y-check" type="checkbox">Для всех</label>
+            <span class="y-spacer"></span><button class="y-btn y-btn--ghost" type="button"><i data-i="x"></i>Снять выбор</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 7. Обратная связь ═══ -->
+    <section class="ds-sec" id="feedback" data-title="Обратная связь">
+      <h2>Обратная связь</h2>
+      <div class="ds-grid">
+        <div class="ds-ex" data-name="Баннер" data-cls="y-alert + --success --warning --danger --neutral --banner · __title __body" data-why="Важное сообщение в странице, остаётся, пока не решено.">
+          <div class="y-alert"><svg class="y-icon"><use href="#i-info"/></svg><div class="y-alert__body"><div class="y-alert__title">Новая версия приложения</div>Глэмпинг 1.2.0 — наценки на праздники. <a class="y-link">Обновить</a></div></div>
+          <div class="y-alert y-alert--success"><svg class="y-icon"><use href="#i-circle-check"/></svg><div class="y-alert__body">Оплата получена</div></div>
+          <div class="y-alert y-alert--warning"><svg class="y-icon"><use href="#i-triangle-alert"/></svg><div class="y-alert__body">Пакет не проверен: подписи нет</div></div>
+          <div class="y-alert y-alert--danger"><svg class="y-icon"><use href="#i-circle-x"/></svg><div class="y-alert__body"><div class="y-alert__title">Помещение уже занято</div>Выберите другое время или помещение.</div></div>
+        </div>
+        <div class="ds-ex" data-name="Уведомление" data-cls="Y.toast(текст, {tone:'success'|'error', action, onAction}) · y-toast" data-why="Короткое «готово» или ошибка, исчезает само. Справа снизу.">
+          <div class="y-row"><button class="y-btn" data-example="create">Обычное</button><button class="y-btn" data-example="pay">Успех</button><button class="y-btn" data-example="busy">Ошибка</button></div>
+        </div>
+        <div class="ds-ex" data-name="Загрузка и прогресс" data-cls="y-spinner (--sm --lg) · y-progress[data-tone=success|warning|danger] > __bar(--y-value) · --indeterminate · y-skeleton (--circle)" data-why="Ждём: крутилка — коротко; полоса прогресса — с долей и тоном; скелет — пока грузится список.">
+          <div class="y-row"><span class="y-spinner y-spinner--sm"></span><span class="y-spinner"></span><span class="y-spinner y-spinner--lg"></span><button class="y-btn" aria-busy="true">Сохранить</button></div>
+          <div class="y-progress"><div class="y-progress__bar" style="--y-value:68%"></div></div>
+          <div class="y-progress" data-tone="success"><div class="y-progress__bar" style="--y-value:100%"></div></div>
+          <div class="y-progress" data-tone="warning"><div class="y-progress__bar" style="--y-value:45%"></div></div>
+          <div class="y-progress" data-tone="danger"><div class="y-progress__bar" style="--y-value:20%"></div></div>
+          <div class="y-progress y-progress--indeterminate"><div class="y-progress__bar"></div></div>
+          <div class="y-row y-row--nowrap"><span class="y-skeleton y-skeleton--circle" style="width:32px;height:32px"></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span class="y-skeleton" style="width:60%"></span><span class="y-skeleton" style="width:35%;height:10px"></span></span></div>
+        </div>
+        <div class="ds-ex" data-name="Пустое состояние" data-cls="y-empty + __icon __title" data-why="Пусто — объясни почему и дай действие.">
+          <div class="y-empty"><span class="y-empty__icon"><svg class="y-icon y-icon--lg"><use href="#i-tent"/></svg></span><span class="y-empty__title">Помещений пока нет</span><span>Добавьте домики, баню, беседки — и появится шахматка.</span><button class="y-btn y-btn--primary"><i data-i="plus"></i>Помещение</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 8. Всплывающее ═══ -->
+    <section class="ds-sec" id="overlays" data-title="Всплывающее">
+      <h2>Всплывающее</h2>
+      <div class="ds-grid">
+        <div class="ds-ex" data-name="Диалог" data-cls="dialog.y-dialog + __head __title __body __foot · --lg · [data-y-open] [data-y-close]" data-why="Подтверждение или короткая форма. Закрывается Esc и кликом мимо.">
+          <div class="y-row"><button class="y-btn" data-y-open="#dlg">Удалить бронь…</button></div>
+          <dialog class="y-dialog" id="dlg"><div class="y-dialog__head"><h3 class="y-dialog__title">Удалить бронь?</h3><button class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-y-close aria-label="Закрыть"><i data-i="x"></i></button></div><div class="y-dialog__body">Бронь «Иванова Анна» и 3 её строки будут удалены. Вернуть можно из журнала в течение 30 дней.</div><div class="y-dialog__foot"><button class="y-btn" data-y-close>Отмена</button><button class="y-btn y-btn--danger-solid" data-y-close>Удалить</button></div></dialog>
+        </div>
+        <div class="ds-ex" data-name="Шторка" data-cls="dialog.y-drawer + __head __title __body __foot · --wide" data-why="Карточка записи или форма справа, не уводя со списка.">
+          <div class="y-row"><button class="y-btn y-btn--primary" data-y-open="#drw"><i data-i="plus"></i>Бронь</button></div>
+          <dialog class="y-drawer" id="drw"><div class="y-drawer__head"><h3 class="y-drawer__title">Новая бронь</h3><button class="y-btn y-btn--ghost y-btn--icon" data-y-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+            <div class="y-drawer__body">
+              <div class="y-field"><label class="y-field__label" data-required>Гость</label><input class="y-input" list="dl1" placeholder="Имя или телефон"></div>
+              <div class="y-field"><label class="y-field__label">Помещение</label><select class="y-select"><option>Купол «Сосна»</option><option>Купол «Ель»</option><option>Баня</option></select></div>
+              <div class="y-segmented" role="group"><button class="y-segmented__item" aria-pressed="true">По суткам</button><button class="y-segmented__item" aria-pressed="false">По часам</button></div>
+              <div class="y-form__row"><div class="y-field"><label class="y-field__label">Заезд</label><input class="y-input" type="date" value="2026-12-12"></div><div class="y-field"><label class="y-field__label">Выезд</label><input class="y-input" type="date" value="2026-12-14"></div></div>
+              <div class="y-card"><div class="y-card__body"><dl class="y-dl"><dt>2 ночи × 7 500 ₽</dt><dd class="y-num">15 000 ₽</dd><dt>Выходные +20%</dt><dd class="y-num">+3 000 ₽</dd><dt>Скидка декабря −10%</dt><dd class="y-num">−1 500 ₽</dd><dt><b>Итого</b></dt><dd class="y-num"><b>16 500 ₽</b></dd></dl></div></div>
+            </div>
+            <div class="y-drawer__foot"><button class="y-btn" data-y-close>Отмена</button><button class="y-btn y-btn--primary" data-y-close>Забронировать</button></div></dialog>
+        </div>
+        <div class="ds-ex" data-name="Всплывающее окно (Popover)" data-cls="[data-y-popover=#id] · y-popover[data-wide] · --y-popover-max · Y.popover(el, anchor, opts)" data-why="Привязывается к кнопке-якорю, не вылезает за экран, закрывается Esc и кликом мимо. Опция data-wide снимает потолок 360 px.">
+          <div class="y-row">
+            <button type="button" class="y-btn" id="btn-pop-std" data-y-popover="#pop-std">Настройка вида</button>
+            <button type="button" class="y-btn" id="btn-pop-wide" data-y-popover="#pop-wide">Широкий фильтр</button>
+          </div>
+          <div id="pop-std" class="y-popover y-stack" hidden aria-label="Настройка вида">
+            <div class="y-h3">Отображение</div>
+            <label class="y-choice"><input type="checkbox" class="y-check" checked>Показывать итоги</label>
+            <label class="y-choice"><input type="checkbox" class="y-check">Скрыть отменённые</label>
+            <div class="y-row"><span class="y-spacer"></span><button type="button" class="y-btn y-btn--sm y-btn--primary" data-y-close>Готово</button></div>
+          </div>
+          <div id="pop-wide" class="y-popover y-stack" data-wide style="width:min(520px, calc(100vw - 16px))" hidden aria-label="Широкий фильтр">
+            <div class="y-row"><span class="y-h3">Фильтр списка</span><span class="y-spacer"></span><button type="button" class="y-btn y-btn--ghost y-btn--icon y-btn--sm" data-y-close aria-label="Закрыть"><i data-i="x"></i></button></div>
+            <div class="y-form__row">
+              <div class="y-field"><label class="y-field__label">Стадия</label><select class="y-select" aria-label="Стадия в поповере"><option>Все</option><option>Новая</option><option>Предоплата</option><option>Оплачена</option></select></div>
+              <div class="y-field"><label class="y-field__label">Сумма</label><div class="y-range"><input class="y-input" placeholder="От" aria-label="От"><span class="y-range__sep">—</span><input class="y-input" placeholder="До" aria-label="До"></div></div>
+            </div>
+            <div class="y-row"><span class="y-spacer"></span><button type="button" class="y-btn y-btn--sm" data-y-close>Сбросить</button><button type="button" class="y-btn y-btn--sm y-btn--primary" data-y-close>Применить</button></div>
+          </div>
+        </div>
+        <div class="ds-ex" data-name="Подсказка" data-cls="[data-y-tip=&quot;текст&quot;]" data-why="Пояснение к иконке или сокращению. Наведение и фокус.">
+          <div class="y-row"><button class="y-btn y-btn--icon" data-y-tip="Обновить данные" aria-label="Обновить"><i data-i="refresh-cw"></i></button><span class="y-badge" data-y-tip="Средняя дневная цена" tabindex="0">ADR</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 9. Графики ═══ -->
+    <section class="ds-sec" id="charts" data-title="Графики">
+      <h2>Графики</h2>
+      <p class="lead">Y.chart(элемент, {type, labels, series, stacked}). Цвета рядов — палитра данных --y-color-data-1…8 по порядку; подписи осей и сетка — свои переменные. Наведение — значение.</p>
+      <div class="ds-grid">
+        <div class="ds-ex" data-name="Столбцы" data-cls="type: 'bar' (+ stacked)" data-why="Сравнение по периодам и категориям."><div id="c1"></div></div>
+        <div class="ds-ex" data-name="Линия" data-cls="type: 'line'" data-why="Динамика во времени."><div id="c2"></div></div>
+        <div class="ds-ex" data-name="Кольцо" data-cls="type: 'donut'" data-why="Доли целого, до 6 частей."><div id="c3"></div></div>
+        <div class="ds-ex" data-name="Мини-график" data-cls="type: 'spark'" data-why="Тренд рядом с цифрой."><div class="y-kpi"><span class="y-kpi__label">Брони за неделю</span><span class="y-row"><span class="y-kpi__value">47</span><span id="c4"></span></span><span class="y-kpi__delta" data-trend="up">8 к прошлой</span></div></div>
+      </div>
+    </section>
+
+    <!-- ═══ 10. Экраны ═══ -->
+    <section class="ds-sec" id="screens" data-title="Пример экрана">
+      <h2>Пример экрана: карточка сделки</h2>
+      <p class="lead">Собрано только из элементов кита: путь по разделам, шапка записи со стадиями, вкладки, сведения, лента.</p>
+      <div class="ds-screen">
+        <div class="y-page-header"><nav class="y-breadcrumbs"><a href="#">Брони</a><span class="y-breadcrumbs__sep">/</span><span aria-current="page">Иванова Анна</span></nav><span class="y-spacer"></span><button class="y-btn y-btn--icon y-btn--ghost" data-y-menu="#m1" aria-label="Ещё"><i data-i="more-horizontal"></i></button><button class="y-btn">Счёт</button><button class="y-btn y-btn--primary">Заселить</button></div>
+        <div class="y-record-head"><div class="y-record-head__top"><h1 class="y-record-head__title">Иванова Анна</h1><span class="y-badge y-badge--warning y-badge--dot">Предоплата</span><span class="y-tag">VIP</span></div>
+          <div class="y-record-head__facts"><div class="y-record-head__fact"><span>Помещение</span><span>Купол «Сосна»</span></div><div class="y-record-head__fact"><span>Даты</span><span>04.12 – 06.12, 2 ночи</span></div><div class="y-record-head__fact"><span>Сумма</span><b>16 500 ₽</b></div><div class="y-record-head__fact"><span>Ответственный</span><span class="y-person"><span class="y-avatar y-avatar--sm">АП</span>Андрей</span></div></div>
+          <div class="y-path"><button class="y-path__stage" data-state="done">Новая</button><button class="y-path__stage" data-state="done">Подтверждена</button><button class="y-path__stage" aria-current="step">Предоплата</button><button class="y-path__stage">Заселение</button><button class="y-path__stage">Выезд</button><button class="y-path__stage">Завершена</button></div></div>
+        <div style="padding:0 24px"><div class="y-tabs" role="tablist"><button class="y-tab" role="tab" aria-selected="true">Основное</button><button class="y-tab" role="tab" aria-selected="false">Позиции <span class="y-tab__count">3</span></button><button class="y-tab" role="tab" aria-selected="false">Оплаты</button><button class="y-tab" role="tab" aria-selected="false">История</button></div></div>
+        <div class="y-page" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px">
+          <div class="y-stack"><div class="y-card"><div class="y-card__head">Бронь</div><div class="y-card__body"><dl class="y-dl"><dt>Заезд</dt><dd>04.12.2026, 14:00</dd><dt>Выезд</dt><dd>06.12.2026, 12:00</dd><dt>Гостей</dt><dd>2</dd><dt>Источник</dt><dd>Сайт</dd></dl></div></div>
+            <div class="y-alert y-alert--warning"><svg class="y-icon"><use href="#i-triangle-alert"/></svg><div class="y-alert__body">Доплата 11 550 ₽ — при заселении</div></div></div>
+          <div class="y-card"><div class="y-card__head">История</div><div class="y-card__body"><ol class="y-timeline"><li class="y-timeline__item"><span class="y-timeline__dot" data-tone="success"><svg><use href="#i-wallet"/></svg></span><div class="y-timeline__head"><b>Предоплата 4 950 ₽</b></div><div class="y-timeline__time">3 дек, 11:20</div></li><li class="y-timeline__item"><span class="y-timeline__dot" data-tone="accent"><svg><use href="#i-check"/></svg></span><div class="y-timeline__head">Подтверждена</div><div class="y-timeline__time">2 дек, 18:40</div></li></ol></div></div>
+        </div>
+      </div>
+    </section>
+    <section class="ds-sec" id="tokens" data-title="Переменные">
+      <h2>Переменные</h2>
+      <p class="lead">Три уровня: примитивы (--y-p-*, палитра — только внутри кита) → смысловые (ими пишут приложения, их меняет шаблон) → переменные элементов. Формула имени: --y-{категория}-{роль}-{вариант}-{состояние}. Значения — для текущей темы.</p>
+      <div id="tok"></div>
+    </section>
+
+    <section class="ds-sec" id="icons" data-title="Иконки">
+      <h2>Иконки</h2>
+      <p class="lead">Набор Lucide (линейные, 24×24, толщина 1,8, цвет — текущий цвет текста). В интерфейсе 16 px, в кнопке маленькой 14 px, в пустом состоянии 20 px. Иконка без подписи — только с подсказкой и aria-label.</p>
+      <div class="ds-icons" id="iconlist"></div>
+    </section>
+  </div>
+</div>
+<script defer src="elements.js"></script>
+<script defer src="examples.js"></script>
+</body></html>

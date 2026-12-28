@@ -8,6 +8,7 @@ import { linkTargets, liveFields, type FieldM, type ObjectM } from '../api/model
 import { linkProps, navigate, setQuery } from '../router.ts';
 import { useApp } from '../state.tsx';
 import { fmtMoment } from '../time.ts';
+import { datesReady } from './dates.ts';
 import { Editor, Show, empty, type Refs } from './values.tsx';
 
 type Rec = RecordOut & { refs: Refs };
@@ -65,7 +66,9 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
   // Вкладка — в адресе (06-ui-config.md, Ин-93): ссылкой можно поделиться, «назад» работает.
   const asked = query.get('tab');
   const tab: Tab = asked === 'related' || asked === 'history' ? asked : 'fields';
-  const setTab = (t: Tab) => setQuery({ tab: t === 'fields' ? null : t });
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const datesValid = () => datesReady(bodyRef.current, app.toast);
+  const setTab = (t: Tab) => { if (datesValid()) setQuery({ tab: t === 'fields' ? null : t }); };
   const [buttons, setButtons] = useState<Button[]>([]);
   const [gone, setGone] = useState<string | null>(null);
   const [theirs, setTheirs] = useState<Record<string, unknown>>({});
@@ -177,6 +180,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
   };
 
   const save = async () => {
+    if (!datesValid()) return;
     setBusy(true);
     try {
       const values = Object.fromEntries(Object.entries(draft).filter(([k]) => !lost.includes(k) && o.fields.some((f) => f.id === k && f.type !== 'file')));
@@ -272,7 +276,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
                   ? <Files rec={rec} f={f} ro={ro || isNew} onDone={() => { onChanged(); void load(); }} />
                   : ro
                     ? <div className="ro">{empty(value(f)) ? <span className="muted">—</span> : <Show f={f} v={value(f)} refs={refs} />}</div>
-                    : <Editor f={f} v={value(f)} set={(v) => setValue(f, v)} refs={refs} setRefs={(r) => setRefs((c) => ({ ...c, ...r }))} model={app.model} />}
+                    : <Editor recordDate f={f} v={value(f)} set={(v) => setValue(f, v)} refs={refs} setRefs={(r) => setRefs((c) => ({ ...c, ...r }))} model={app.model} />}
                 {f.description && <span className="small muted">{f.description}</span>}
                 {missing && !err && <span className="hint">Требует заполнения</span>}
                 {f.id in theirs && (
@@ -314,7 +318,7 @@ export function RecordDrawer({ objectKey, id, query, onClose, onChanged }: {
             ))}
           </div>
         )}
-        <div className="db">{body}</div>
+        <div className="db" ref={bodyRef}>{body}</div>
         {tab === 'fields' && !gone && (isNew || rec) && (
           <div className="df">
             {(isNew || (rec?.access.update && !rec.trash)) && <button className="btn pri" disabled={busy || (!isNew && Object.keys(draft).every((k) => lost.includes(k)))} onClick={() => void save()}><Save />{isNew ? 'Создать' : 'Сохранить'}</button>}

@@ -203,6 +203,67 @@ for (const w of WIDTHS) {
       await ctx.close();
     });
 
+    test('дата сделки без времени и запрет частичного сохранения', async () => {
+      const { ctx, page } = await context(w.width, w.height);
+      let id = '';
+      try {
+        const original = '2026-12-20T05:35:00Z';
+        id = await stand.db.create('deal', { title: 'Проверка дат', responsible: stand.db.e.ivanov, stage: 'new', start_at: original });
+        const read = async () => (await stand.db.call('GET', '/records/' + id, { cookie: stand.admin })).json.values;
+        const shell = await enter(page, 'ivanov', '/o/deal?rec=' + id);
+        const card = shell.getByRole('dialog', { name: 'Проверка дат' });
+        const start = card.locator('#f-start_at__btn input');
+        const end = card.locator('#f-end_at__btn input');
+        const save = card.getByRole('button', { name: 'Сохранить', exact: true });
+        await start.waitFor({ timeout: 8000 });
+        const time = (await start.inputValue()).slice(-5);
+        await start.fill('28.12.2026');
+        await card.getByLabel('Название').fill('Изменённая сделка');
+        assert.equal(await start.inputValue(), '28.12.2026 ' + time);
+        await end.fill('31.02.2026');
+        await save.click();
+        await card.getByText('Введите существующую дату в формате ДД.ММ.ГГГГ').waitFor({ timeout: 2500 });
+        assert.equal((await read()).title, 'Проверка дат');
+        await end.fill('29.12.2026 24:10');
+        await save.click();
+        await card.getByText('Введите время в формате ЧЧ:ММ от 00:00 до 23:59').waitFor({ timeout: 2500 });
+        assert.equal(Date.parse((await read()).start_at), Date.parse(original));
+        await end.fill('29.12.2026');
+        await save.click();
+        await shell.getByText('Сохранено').waitFor({ timeout: 5000 });
+        const values = await read();
+        assert.equal(values.title, 'Изменённая сделка');
+        assert.equal(Date.parse(values.start_at), Date.parse('2026-12-28T05:35:00Z'));
+        await page.reload();
+        const reopened = shell.getByRole('dialog', { name: 'Изменённая сделка' });
+        assert.equal(await reopened.locator('#f-start_at__btn input').inputValue(), '28.12.2026 ' + time);
+        assert.equal(await reopened.locator('#f-end_at__btn input').inputValue(), '29.12.2026 12:00');
+        await reopened.getByLabel('Название').fill('Изменение с календарём');
+        // Поле — к верху карточки: иначе на ПК открытый календарь закрывает кнопку «Сохранить».
+        await reopened.locator('#f-end_at__btn').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await reopened.locator('#f-end_at__btn button').click();
+        const popup = shell.locator('.y-calendar');
+        await popup.locator('.y-calendar__time').fill('25:00');
+        const submit = reopened.getByRole('button', { name: 'Сохранить', exact: true });
+        await submit.press('Enter');
+        await shell.getByText('Примените дату в календаре или закройте его').waitFor({ timeout: 2500 });
+        assert.equal((await read()).title, 'Изменённая сделка');
+        await submit.click();
+        await reopened.getByText('Введите время в формате ЧЧ:ММ от 00:00 до 23:59').waitFor({ timeout: 2500 });
+        assert.equal((await read()).title, 'Изменённая сделка');
+        await popup.locator('.y-calendar__time').fill('17:15');
+        await popup.getByRole('button', { name: 'Применить' }).click();
+        await submit.click();
+        await shell.getByText('Сохранено').waitFor({ timeout: 5000 });
+        const saved = await read();
+        assert.equal(saved.title, 'Изменение с календарём');
+        assert.equal(Date.parse(saved.end_at) - Date.parse(values.end_at), 315 * 60000);
+      } finally {
+        await ctx.close();
+        if (id) await stand.db.call('DELETE', '/records/' + id, { cookie: stand.admin });
+      }
+    });
+
     test('список и карточка: правка, история с откатом, журнал «через интерфейс main», файл', async (t) => {
       const { ctx, page } = await context(w.width, w.height);
       // Объектов в меню нет (В1А): список открывается по адресу.
@@ -321,6 +382,100 @@ for (const w of WIDTHS) {
       await cols.getByRole('button', { name: 'Отмена' }).click();
       await cols.waitFor({ state: 'detached' });
       await ctx.close();
+    });
+
+    test('фильтр по дате: без времени — сутки целиком, неверная дата не снимает условие молча', async () => {
+      const { ctx, page } = await context(w.width, w.height);
+      const made: string[] = [];
+      try {
+        // Пояс компании в стенде — Москва: 9 января 23:59:30, 10 января 00:00, 14:00 и 23:59:30, 11 января 00:00.
+        for (const [title, start_at] of [['Срок 1', '2031-01-09T20:59:30Z'], ['Срок 2', '2031-01-09T21:00:00Z'], ['Срок 3', '2031-01-10T11:00:00Z'],
+          ['Срок 4', '2031-01-10T20:59:30Z'], ['Срок 5', '2031-01-10T21:00:00Z']]) {
+          made.push(await stand.db.create('deal', { title, responsible: stand.db.e.ivanov, stage: 'new', start_at }));
+        }
+        const shell = await enter(page, 'ivanov', '/o/deal');
+        await allRecords(shell);
+        const rows = shell.getByRole('cell', { name: /^Срок \d$/ });
+        /** Дождаться ровно этих сделок теста в списке. */
+        const listed = async (want: string) => {
+          let got = '';
+          for (let k = 0; k < 50 && got !== want; k++) {
+            if (k) await page.waitForTimeout(200);
+            got = (await rows.allTextContents()).map((x) => x.replace(/\D/g, '')).sort().join('');
+          }
+          assert.equal(got, want);
+        };
+        await listed('12345');
+        await shell.getByRole('button', { name: 'Фильтр', exact: true }).click();
+        const pop = shell.getByRole('dialog', { name: 'Фильтр' });
+        await pop.getByRole('combobox', { name: 'Поле' }).click();
+        await shell.getByRole('option', { name: 'Начало', exact: true }).click();
+        await pop.getByRole('combobox', { name: 'Условие' }).click();
+        await shell.getByRole('option', { name: /^не меньше$/i }).click();
+        const date = pop.locator('.y-datetime > input');
+        const find = pop.getByRole('button', { name: 'Найти' });
+        const wrong = pop.getByText('Введите существующую дату в формате ДД.ММ.ГГГГ');
+
+        await date.fill('31.02.2031');
+        await find.click();
+        await wrong.waitFor();
+        assert.equal(await pop.count(), 1, 'окно фильтра не закрылось');
+        await date.fill('10.01.2031 24:10');
+        await find.click();
+        await pop.getByText('Введите время в формате ЧЧ:ММ от 00:00 до 23:59').waitFor();
+        // Условию «пусто» дата не нужна — ошибка уходит вместе с полем.
+        await pop.getByRole('combobox', { name: 'Условие' }).click();
+        await shell.getByRole('option', { name: /^пусто$/i }).click();
+        await date.waitFor({ state: 'detached' });
+        assert.equal(await pop.locator('.err').count(), 0);
+        await pop.getByRole('combobox', { name: 'Условие' }).click();
+        await shell.getByRole('option', { name: /^не меньше$/i }).click();
+
+        // Календарь открыт, день выбран, но не применён; «Найти» — с клавиатуры.
+        await pop.getByRole('button', { name: 'Открыть календарь' }).click();
+        await shell.locator('.y-calendar .y-calendar__day').first().click();
+        await find.press('Enter');
+        await shell.getByText('Примените дату в календаре или закройте его').waitFor();
+        assert.equal(await pop.count(), 1);
+        await page.keyboard.press('Escape');
+        await shell.locator('.y-calendar').waitFor({ state: 'detached' });
+
+        const op = async (name: RegExp) => {
+          await pop.getByRole('combobox', { name: 'Условие' }).click();
+          await shell.getByRole('option', { name }).click();
+        };
+        const reopen = () => shell.getByRole('button', { name: 'Фильтр', exact: true }).click();
+        await date.fill('10.01.2031');
+        await find.click();
+        await listed('2345');
+        for (const [name, want] of [[/^меньше$/i, '1'], [/^не больше$/i, '1234'], [/^больше$/i, '5'], [/^равно$/i, '234']] as const) {
+          await reopen();
+          assert.equal(await date.inputValue(), '10.01.2031', 'окно показывает дату, как её ввели');
+          await op(name);
+          await find.click();
+          await listed(want);
+        }
+        // «Равно» возвращается одной строкой; то же число со временем 00:00 — уже момент, а не сутки.
+        await reopen();
+        await date.first().waitFor();
+        assert.equal(await date.count(), 1);
+        assert.match((await pop.getByRole('combobox', { name: 'Условие' }).textContent()) ?? '', /^\s*равно\s*$/i);
+        await date.fill('10.01.2031 00:00');
+        await find.click();
+        await listed('2');
+        // Календарь: день без времени — тоже сутки.
+        await reopen();
+        await pop.getByRole('button', { name: 'Открыть календарь' }).click();
+        await shell.locator('.y-calendar__time').fill('');
+        await shell.locator('.y-calendar [data-d="2031-01-11"]').click();
+        await shell.locator('.y-calendar').getByRole('button', { name: 'Применить' }).click();
+        assert.equal(await date.inputValue(), '11.01.2031');
+        await find.click();
+        await listed('5');
+      } finally {
+        await ctx.close();
+        for (const id of made) await stand.db.call('DELETE', '/records/' + id, { cookie: stand.admin });
+      }
     });
 
     test('колонки: общий вид ядра «Колонки по умолчанию» — колонки «Всех записей»; свои — запоминаются (в «Всех записях» и в своём виде)', async () => {

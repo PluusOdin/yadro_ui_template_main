@@ -64,7 +64,11 @@ export function Show({ f, v, refs, link = true }: { f: FieldM; v: unknown; refs:
 // ── Редакторы ───────────────────────────────────────────────────────────────
 
 
-interface EditorProps { f: FieldM; v: unknown; set: (v: unknown) => void; refs: Refs; setRefs: (r: Refs) => void; model: ModelM; disabled?: boolean }
+/** Метка kit.js «сутки целиком» в значении datetime-local (WHOLE_DAY). */
+const WHOLE_DAY = 'T00:00:00.001';
+
+/** recordDate — ввод даты с проверкой, как в карточке; 'day' (фильтр) — дата без времени остаётся датой ГГГГ-ММ-ДД. */
+interface EditorProps { recordDate?: boolean | 'day'; f: FieldM; v: unknown; set: (v: unknown) => void; refs: Refs; setRefs: (r: Refs) => void; model: ModelM; disabled?: boolean }
 
 /** Редактор по типу поля (Ин-07). */
 export function Editor(p: EditorProps): ReactNode {
@@ -95,7 +99,12 @@ export function Editor(p: EditorProps): ReactNode {
     case 'date':
       return <input id={id} className="y-input" type="date" value={(v as string) ?? ''} disabled={disabled} onChange={(e) => set(e.target.value || null)} />;
     case 'datetime':
-      return <input id={id} className="y-input" type="datetime-local" value={v ? toLocalInput(String(v)) : ''} disabled={disabled} onChange={(e) => set(e.target.value ? fromLocalInput(e.target.value) : null)} />;
+      if (p.recordDate === 'day') {
+        const shown = !v ? '' : String(v).length === 10 ? `${String(v)}${WHOLE_DAY}` : toLocalInput(String(v));
+        const read = (x: string) => (!x ? null : x.endsWith(WHOLE_DAY) ? x.slice(0, 10) : fromLocalInput(x));
+        return <input id={id} className="y-input" type="datetime-local" step="any" data-record-date="day" value={shown} disabled={disabled} onChange={(e) => set(read(e.target.value))} />;
+      }
+      return <input id={id} className="y-input" type="datetime-local" data-record-date={p.recordDate || undefined} value={v ? toLocalInput(String(v)) : ''} disabled={disabled} onChange={(e) => set(e.target.value ? fromLocalInput(e.target.value) : null)} />;
     case 'enum': case 'status': {
       const values = (f.values ?? []).filter((x) => !x.disabled || (Array.isArray(v) ? v.includes(x.id) : v === x.id)).sort((a, b) => a.position - b.position);
       if (f.multiple) {

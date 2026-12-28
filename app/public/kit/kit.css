@@ -865,3 +865,11 @@ button.y-cond__op:hover { background: var(--y-color-bg-hover); color: var(--y-co
   .y-cond__val, .y-cond__row > .y-range:not(input) { flex: 1 0 100%; order: 2; }
   .y-cond__row > .y-btn--icon { order: 1; }
 }
+
+.y-datetime { position: relative; min-width: 0; width: 100%; }
+.y-datetime > .y-input { padding-right: 36px; width: 100%; }
+.y-datetime > button.y-date { position: absolute; right: 0; top: 0; height: 100%; width: 34px; padding: 0; border: 0; background-color: transparent; background-position: center; }
+.y-calendar__type:has(.y-calendar__time) { display: flex; gap: var(--y-space-200); }
+.y-calendar__type .y-calendar__time { width: 80px; }
+.y-calendar__foot:has([data-apply]) { gap: 0; justify-content: space-between; }
+.y-calendar__foot:has([data-apply]) .y-spacer { display: none; }

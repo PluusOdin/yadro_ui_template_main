@@ -5,11 +5,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ApiError, call, errorText, type ListOut, type RecordOut } from '../api/client.ts';
 import { liveFields, SORTABLE, type FieldM, type ObjectM } from '../api/model.ts';
 import { RecordDrawer } from '../record/RecordDrawer.tsx';
+import { datesReady } from '../record/dates.ts';
 import { Editor, Show, empty, type Refs } from '../record/values.tsx';
 import { setQuery, useRoute } from '../router.ts';
 import { Layout } from '../shell/Layout.tsx';
 import { useApp } from '../state.tsx';
 import { ColumnsDialog } from './ColumnsDialog.tsx';
+import { dayConds, foldDays, isDay } from './days.ts';
 import { opsFor } from './Filter.tsx';
 import { KanbanBoard } from './Kanban.tsx';
 
@@ -565,7 +567,7 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
     return `${f?.title ?? c.field} ${OP_TITLE[c.op] ?? c.op}${shown}`;
   };
   const [rows, setRows] = useState<DraftRow[]>(() => {
-    const editable = initialConds.filter((c) => !isKept(c));
+    const editable = foldDays(initialConds.filter((c) => !isKept(c)), (id) => fields.find((x) => x.id === id)?.type === 'datetime');
     if (!editable.length) return [makeBlank()];
     return editable.map((c) => {
       const f = fields.find((x) => x.id === c.field);
@@ -611,6 +613,8 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
 
   const apply = (e?: { preventDefault(): void }) => {
     e?.preventDefault();
+    // Неверная дата не становится условием, а без условия в списке были бы все записи — окно остаётся открытым.
+    if (!datesReady(pop.current, app.toast)) return;
     const out: Cond[] = [...kept];
     for (const r of rows) {
       const f = fields.find((x) => x.id === r.field);
@@ -628,6 +632,12 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
         continue;
       }
       if (empty(r.value)) continue;
+      if (f.type === 'datetime' && isDay(r.value)) {
+        // У множественного поля ядро сравнивает только на равенство: суток для него нет.
+        if (f.multiple) { app.toast(`«${f.title}»: укажите время`, true); return; }
+        out.push(...dayConds(f.id, r.op, r.value));
+        continue;
+      }
       if (f.type === 'number' || f.type === 'autonumber') {
         const num = Number(String(r.value).replace(/\s+/g, '').replace(',', '.'));
         if (!Number.isFinite(num)) continue;
@@ -663,6 +673,11 @@ function FilterPopover({ anchor, o, initialConds, onApply, onClose }: {
       return <input className="y-input" aria-label="Значение" placeholder="Значение" inputMode={f.type === 'number' ? 'decimal' : undefined} value={typeof r.value === 'string' ? r.value : ''} onChange={(e) => setVal(i, e.target.value || null)} />;
     }
     const single: FieldM = { ...f, multiple: false, required: false };
+    // recordDate — неверная дата с ошибкой под полем, как в карточке; 'day' — дата без времени — сутки целиком. Обёртка — ячейка строки:
+    // подсказку с ошибкой kit.js ставит рядом с полем. key — у другого поля ввод начинается заново.
+    if (f.type === 'datetime') {
+      return <div key={f.id}><Editor recordDate="day" f={single} v={r.value} set={(v) => setVal(i, v)} refs={refs} setRefs={(next) => setRefs((c) => ({ ...c, ...next }))} model={app.model} /></div>;
+    }
     return <Editor f={single} v={r.value} set={(v) => setVal(i, v)} refs={refs} setRefs={(next) => setRefs((c) => ({ ...c, ...next }))} model={app.model} />;
   };
 
